@@ -1,0 +1,234 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#100c1e">
+  <title>Ruhani Yolculuk</title>
+  <link rel="stylesheet" href="style.css?v=acilis-orijinal">
+  <script src="diyaloglar.js?v=donus-4" defer></script>
+  <script src="backgrounds-water.js" defer></script>
+  <script src="backgrounds-mountains.js" defer></script>
+  <script src="backgrounds-underworld.js" defer></script>
+  <script src="backgrounds-courtyards.js" defer></script>
+  <script src="nur-gear.js" defer></script>
+  <script src="nur-motion.js" defer></script>
+  <script src="nur-base.js" defer></script>
+  <script src="nur-skill.js" defer></script>
+  <script src="player-sprites.js" defer></script>
+  <script src="overhaul-sprites.js?v=batu-seals-3" defer></script>
+  <script src="game.js?v=acilis-sinematigi" defer></script>
+</head>
+<body>
+  <audio id="chenqing" preload="metadata" src="assets/haunted-canyon-flute.mp3"></audio>
+  <audio id="guqin" preload="none" loop src="assets/liu-shui.mp3"></audio>
+  <audio id="intro-track" preload="none" loop src="assets/intro-background.mp3"></audio>
+  <audio id="roof-track" preload="none" loop src="assets/roof-scene-music.mp3"></audio>
+  <main class="shell" id="game-shell">
+    <header class="topbar">
+      <div class="brand"><span class="sigil" aria-hidden="true">✧</span> Ruhani Yolculuk</div>
+      <div class="game-menu">
+        <button id="tutorial-toggle" class="equipment" type="button" aria-controls="play-tutorial" aria-expanded="false">Kontroller</button>
+        <button id="equipment" class="equipment" type="button" hidden>Ekipman</button>
+        <button id="journal-button" class="equipment" type="button" hidden>Defter</button>
+        <button id="settings-button" class="equipment" type="button">Ayarlar</button>
+      </div>
+    </header>
+
+    <section class="stage" id="stage" aria-label="Ruhani Yolculuk oyun alanı">
+      <canvas id="world" width="480" height="252" aria-label="Yatay ilerlemeli piksel oyun sahnesi"></canvas>
+      <div id="hud" class="hud" hidden>
+        <div class="hud-vitals">
+          <div id="health-bar" class="health-bar" role="meter" aria-label="Can" aria-valuemin="0" aria-valuemax="3" aria-valuenow="3"><i></i><i></i><i></i><i hidden></i><i hidden></i></div>
+          <div class="qi-hud"><span class="qi-icon" aria-hidden="true"></span><span id="qi-count">0 / 8 Qi</span></div>
+          <div id="sage-health" class="sage-health" hidden></div>
+        </div>
+        <div class="ammo-hud" id="ammo-hud"><span class="ammo-icon" aria-hidden="true"></span><strong id="ammo-count" aria-label="Cephane 1">1</strong></div>
+      </div>
+      <div id="zone" class="sr-only" role="status" hidden></div>
+      <div id="journey-choice" class="journey-choice" aria-label="Batu’ya yanıt ver" hidden>
+        <button id="journey-answer-one" type="button"></button>
+        <button id="journey-answer-two" type="button"></button>
+      </div>
+      <div id="chapter-card" class="chapter-card" aria-hidden="true" hidden>
+        <strong id="chapter-name"></strong>
+      </div>
+      <section id="play-tutorial" class="play-tutorial" aria-label="Oyun rehberi" aria-live="polite" hidden>
+        <div id="tutorial-controls">
+          <strong>Kontroller</strong>
+          <div class="tutorial-keyboard">
+            <span><kbd>A</kbd> <kbd>D</kbd> veya <kbd>←</kbd> <kbd>→</kbd> Yürü</span>
+            <span><kbd>Boşluk</kbd> Zıpla</span>
+            <span><kbd>E</kbd> Asa / Yan rotaya gir</span>
+            <span><kbd>F</kbd> Qi at</span>
+            <span><kbd>Q</kbd> Konuş / Etkileş</span>
+            <span><kbd>S</kbd> Platformdan in</span>
+            <span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> Yetenekler</span>
+            <span><kbd>J</kbd> Defter</span>
+          </div>
+          <p class="tutorial-touch">Oklarla yürü. <b>Zıpla</b> veya <b>İn</b> ile platform değiştir. <b>Asa</b> ve <b>Büyü</b> ile saldır. Karakterlerin yanında <b>Konuş</b> düğmesine dokun.</p>
+          <p class="tutorial-route">Önceki bölüme dönmek için yolun sol ucuna ilerle.</p>
+        </div>
+        <div id="tutorial-thorns" hidden>
+          <strong>Bambu Ormanı · Dikenli tuzaklar</strong>
+          <p>Siyah kenarlı, kanlı bambulara değme. Yaklaşınca üzerinden <span class="tutorial-keyboard"> <kbd>Boşluk</kbd> ile </span><span class="tutorial-touch"> <b>Zıpla</b> düğmesiyle </span> atla.</p>
+        </div>
+        <button id="tutorial-dismiss" class="tutorial-dismiss" type="button" aria-label="Rehberi kapat">×</button>
+      </section>
+      <div id="mist-clock" class="mist-clock" aria-label="Sis rotasında kalan süre" hidden></div>
+      <div class="room-actions" aria-label="Keşif alanı">
+        <button id="room-action" type="button" hidden></button>
+        <button id="room-music" type="button" hidden>Guqin’i çal</button>
+        <button id="room-task" type="button" hidden></button>
+      </div>
+      <section id="guqin-puzzle" class="guqin-puzzle" aria-label="Guqin bulmacası" hidden>
+        <p id="guqin-status" role="status"></p>
+        <div class="guqin-keys" aria-label="Guqin telleri">
+          <button type="button" data-string="0">1 · Pes</button>
+          <button type="button" data-string="1">2 · Orta</button>
+          <button type="button" data-string="2">3 · Tiz</button>
+        </div>
+        <button id="guqin-repeat" type="button">Diziyi yeniden dinle</button>
+      </section>
+      <section id="academy-lesson" class="guqin-puzzle lesson" aria-label="Lan Qiren’in dersi" hidden>
+        <p id="lesson-text" role="status"></p>
+        <div id="lesson-options" hidden>
+          <button type="button" data-answer="0">1 · Sessiz olmak</button>
+          <button type="button" data-answer="1">2 · Bağırarak konuşmak</button>
+          <button type="button" data-answer="2">3 · Koridorda koşmak</button>
+        </div>
+      </section>
+      <div id="boss-hud" class="boss-hud" hidden>
+        <label for="boss-health">Kızıl Gölge</label>
+        <progress id="boss-health" max="20" value="20"></progress>
+      </div>
+      <p id="notice" class="scene-cue" role="status" hidden></p>
+      <div id="skills" class="skills" aria-label="Büyücü yetenekleri" hidden>
+        <button type="button" data-skill="0" title="Yıldırım Zinciri · Yakındaki en fazla üç düşmana sıçrar"><canvas id="skill-chain" width="26" height="26" aria-hidden="true"></canvas><kbd>1</kbd><span class="sr-only">Yıldırım Zinciri</span><small class="sr-only">Hazır</small></button>
+        <button type="button" data-skill="1" title="Nilüfer Kalkanı · Bir sonraki düşman darbesini engeller"><canvas id="skill-ward" width="26" height="26" aria-hidden="true"></canvas><kbd>2</kbd><span class="sr-only">Nilüfer Kalkanı</span><small class="sr-only">Hazır</small></button>
+        <button type="button" data-skill="2" title="Bulut Adımı · Baktığın yöne kısa bir atılış yapar"><canvas id="skill-dash" width="26" height="26" aria-hidden="true"></canvas><kbd>3</kbd><span class="sr-only">Bulut Adımı</span><small class="sr-only">Hazır</small></button>
+      </div>
+      <div id="villagers" class="villagers" aria-label="Konuşulabilecek karakterler"></div>
+      <div id="dialogue" class="dialogue" role="status" hidden>
+        <strong id="dialogue-speaker"></strong>
+        <span id="dialogue-line"></span>
+      </div>
+      <div id="scene-wipe" class="scene-wipe" aria-hidden="true" hidden></div>
+      <div id="cover" class="overlay cover">
+        <div class="intro">
+          <div class="eyebrow"><span></span> RUHANİ DAĞIN SINAVI</div>
+          <h1>Ruhani<br>Yolculuk</h1>
+          <p>Nur’la Lotus Pier’den yola çık, qi topla ve ruhani dağa doğru ilerle.</p>
+          <button id="start" class="primary" type="button">Yolculuğa başla <span aria-hidden="true">✦</span></button>
+          <button id="continue" class="primary secondary" type="button" hidden>Devam Et</button>
+        </div>
+      </div>
+      <section id="opening-cinematic" class="opening-cinematic" aria-label="Açılış sinematiği" hidden>
+        <video id="opening-video" src="assets/opening-cinematic.mp4?v=orijinal-ses" preload="none" playsinline aria-label="Televizyondaki geçit açılıyor"></video>
+        <button id="opening-skip" class="equipment" type="button">Sinematiği atla</button>
+      </section>
+      <div id="ending" class="overlay ending" hidden>
+        <div class="letter">
+          <canvas id="sage" width="54" height="54" aria-label="Batu karakteri"></canvas>
+          <div class="eyebrow">BATU’NUN MESAJI</div>
+          <h2>Sınavı tamamladın!</h2><p id="birthday" hidden></p>
+          <p id="memory-ending" hidden></p>
+          <button id="replay" class="primary" type="button">Yeniden oyna <span aria-hidden="true">✦</span></button>
+        </div>
+      </div>
+    </section>
+
+    <div class="touch" id="touch" hidden aria-label="Dokunmatik oyun kontrolleri">
+      <div class="directions">
+        <button type="button" data-action="left" aria-label="Sola yürü">◀</button>
+        <button type="button" data-action="right" aria-label="Sağa yürü">▶</button>
+      </div>
+      <div class="actions">
+        <button type="button" data-action="jump">Zıpla</button>
+        <button type="button" data-action="cast">Büyü</button>
+        <button type="button" data-action="melee">Asa</button>
+        <button type="button" data-action="drop">İn</button>
+        <button type="button" data-action="talk">Konuş</button>
+      </div>
+    </div>
+
+  </main>
+  <dialog id="game-settings" class="reward game-settings" aria-labelledby="settings-title">
+    <h2 id="settings-title">Ayarlar</h2>
+    <label class="assist"><input id="assist" type="checkbox"> Geniş iniş taşları</label>
+    <fieldset class="music-settings">
+      <legend>Dizi müziği</legend>
+      <label>Intro dosyası <input id="intro-file" type="file" accept="audio/*"></label>
+      <label>Çatı sahnesi dosyası <input id="roof-file" type="file" accept="audio/*"></label>
+      <output id="music-status" aria-live="polite"></output>
+      <div class="audio-credit"><a href="https://freesound.org/people/kerri/sounds/35730/">Haunted Canyon Flute</a> · kerri · <a href="https://creativecommons.org/licenses/by/3.0/">CC BY 3.0</a> · kısa alıntı</div>
+      <div class="audio-credit"><a href="https://commons.wikimedia.org/wiki/File:Liu_Shui.ogg">Liu Shui (Flowing Water)</a> · Charlie Huang, guqin · <a href="https://creativecommons.org/licenses/by/2.5/">CC BY 2.5</a> · MP3</div>
+    </fieldset>
+    <form method="dialog"><button class="primary secondary" type="submit">Kapat</button></form>
+  </dialog>
+  <dialog id="reward" class="reward" aria-labelledby="reward-title">
+    <h2 id="reward-title"></h2>
+    <div id="reward-art" class="reward-art">
+      <div id="reward-preview-icons" class="reward-preview-icons" aria-hidden="true"></div>
+      <canvas id="reward-preview" width="110" height="94" aria-label="Ödül çizimi"></canvas>
+    </div>
+    <p id="reward-text"></p>
+    <div id="reward-items" class="reward-items" aria-label="Ödüller">
+      <span data-starter-slot="lan-gift"><img src="character_assets/assets/equipment/purple_robe.png" width="24" height="24" alt="">Mor kıyafet</span>
+      <span data-starter-slot="guqin"><img src="character_assets/assets/equipment/purple_staff.png" width="24" height="24" alt="">Mor asa</span>
+      <button type="button" data-reward="guqin" hidden><img src="character_assets/assets/equipment/bloodstone_staff.png" width="24" height="24" alt="">Asa</button>
+      <button type="button" data-reward="lan-gift" hidden><img src="character_assets/assets/equipment/gothic_robe.png" width="24" height="24" alt=""><img src="character_assets/assets/equipment/gothic_boots.png" width="24" height="24" alt="">Kıyafet ve bot</button>
+      <button type="button" data-reward="escape" hidden>Tavşan</button>
+      <button type="button" data-reward="lakeNote" hidden><img src="character_assets/assets/equipment/gothic_tiara.png" width="24" height="24" alt="">Taç</button>
+    </div>
+    <div class="reward-actions">
+      <button id="reward-equip" class="primary" type="button">Kuşan</button>
+      <button id="reward-close" class="primary secondary" type="button">Kapat</button>
+    </div>
+  </dialog>
+  <section id="defeat" class="defeat-screen" role="alertdialog" aria-modal="true" aria-labelledby="defeat-title" aria-describedby="defeat-reason" hidden>
+    <video id="defeat-video" src="assets/defeat-bloom.mp4" poster="assets/defeat-bloom.jpg" preload="auto" muted playsinline loop aria-hidden="true"></video>
+    <div class="defeat-copy">
+      <h2 id="defeat-title">Sınavı kaybettin</h2>
+      <p id="defeat-reason"></p>
+      <button id="retry" type="button">Yeniden dene</button>
+    </div>
+  </section>
+  <dialog id="journal" class="journey-journal" aria-labelledby="journal-title">
+    <header class="journal-header">
+      <h2 id="journal-title">Yolculuk Defteri</h2>
+      <button id="journal-close" type="button" aria-label="Defteri kapat">×</button>
+    </header>
+    <div id="journal-pages" class="journal-pages">
+      <figure class="journal-photo">
+        <img id="journal-image" width="480" height="252" alt="">
+        <figcaption id="journal-caption"></figcaption>
+      </figure>
+      <article class="journal-entry">
+        <h3 id="journal-place"></h3>
+        <p id="journal-description"></p>
+        <p id="journal-memory" class="journal-memory" hidden></p>
+      </article>
+    </div>
+    <nav class="journal-nav" aria-label="Defter sayfaları">
+      <button id="journal-prev" type="button">Önceki</button>
+      <span id="journal-page" role="status"></span>
+      <button id="journal-next" type="button">Sonraki</button>
+    </nav>
+  </dialog>
+  <details id="sprite-debug" class="sprite-debug" hidden>
+    <summary>Karakter sprite testi</summary>
+    <p>Oyundaki görünüm <output>Başlık ekranı</output></p>
+    <label><input type="checkbox"> Sola çevir</label>
+    <button type="button">Animasyonları başlat</button>
+    <label><input type="checkbox" id="sprite-step-mode"> Kare kare</label>
+    <label>Kare <input type="number" id="sprite-step" min="1" max="24" value="1"></label>
+    <label>Göster <select id="sprite-family">
+      <option value="">Tümü</option><option value="nur">Nur</option><option value="batu">Batu</option>
+      <option value="cansu">Cansu</option><option value="demon">Kızıl Gölge</option>
+      <option value="pair">Ortak sahneler</option><option value="fx">Efektler</option>
+    </select></label>
+    <div class="sprite-grid"></div>
+  </details>
+</body>
+</html>
