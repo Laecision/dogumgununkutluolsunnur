@@ -28,6 +28,7 @@ jobs:
           mkdir site
           unzip -q ruhani-yolculuk-1.zip -d site
           unzip -q ruhani-yolculuk-2.zip -d site
+          install -m 644 journal/*.png site/assets/journal/
           test -s site/index.html
           test -s site/overhaul/animations.json
       - uses: actions/upload-pages-artifact@v4
