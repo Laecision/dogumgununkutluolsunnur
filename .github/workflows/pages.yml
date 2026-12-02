@@ -1,0 +1,48 @@
+name: Ruhani Yolculuk GitHub Pages
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - uses: actions/configure-pages@v5
+      - name: Verify and extract game files
+        run: |
+          sha256sum -c <<'CHECKSUMS'
+          1dd1ef96be4cbd7e7529802cf7ebb029cc7087f2569a5cf35ae57e441e445187  ruhani-yolculuk-1.zip
+          b2f7a4cb22b69aaccab85a1ce8ebcf00499e5e63e2161319186a9de29ff300a2  ruhani-yolculuk-2.zip
+          CHECKSUMS
+          mkdir site
+          unzip -q ruhani-yolculuk-1.zip -d site
+          unzip -q ruhani-yolculuk-2.zip -d site
+          test -s site/index.html
+          test -s site/overhaul/animations.json
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: site
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy
+        id: deployment
+        uses: actions/deploy-pages@v4
