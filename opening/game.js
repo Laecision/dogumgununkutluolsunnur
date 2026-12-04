@@ -143,7 +143,7 @@ const rewards = {
 const restingSage = { x: 477, name: "Batu’yu davet et", style: "sage-invite" };
 const cursedSage = { x: restingSage.x, name: "Laneti arındır", style: "sage-cleanse" };
 const pavilionGround = [1249, 135];
-const cloudPavilion = { x: Math.round(pavilionGround[0] + pavilionGround[1] / 2), name: "Seyir Köşkü Restoranı", style: "cloud-rest" };
+const cloudPavilion = { x: Math.round(pavilionGround[0] + pavilionGround[1] / 2), name: "Seyir Köşkü Restoranı" };
 const kissEndFrame = 231;
 const lanternReleaseFrame = kissEndFrame + 41;
 const lanternFlightFrames = 280;
@@ -2344,7 +2344,7 @@ function drawVillager(npc, camera, foot = ground) {
     rect(ctx, "#b38772", x - 9, npc.y - 3, 18, 3);
     return;
   }
-  if (npc.style === "cloud-rest" || npc.style === "academy-door") return;
+  if (npc.style === "academy-door") return;
   if (npc.style === "sage-invite") {
     const x = npc.x - camera;
     const y = ground - 24 + Math.round(Math.sin(time * .045) * 3);
@@ -4009,7 +4009,7 @@ function drawChapter() {
 
 function canTalk(npc) {
   if (portalTravel || !visibleVillager(npc)) return false;
-  if (npc.style === "academy-door" || npc.style === "cloud-rest") {
+  if (npc.style === "academy-door") {
     return mode === "play" && player.grounded && player.y === ground && Math.abs(player.x - npc.x) <= 22;
   }
   if (npc.style === "return-talk") return mode === "play" && player.grounded && !!sageEscort
@@ -4096,7 +4096,7 @@ function speakTo(npc) {
     return;
   }
   if (speakJourney(npc)) return;
-  if (npc.style === "academy-door" || npc.style === "cloud-rest") {
+  if (npc.style === "academy-door") {
     const entrance = roomPortals[current.theme].find(portal => portal.classic && portal.style === npc.style);
     if (entrance) enterClassicRoom(entrance);
     return;
@@ -4408,7 +4408,7 @@ const roomPortals = {
   lotus: [{ ...secretSpots.lotus, x: 704, y: ground, theme: "terrace", hint: "Son feneri bırakmak için iskelenin ortasına ilerle." }],
   gusu: [hiddenRooms.gusu, meditationEntrance],
   academy: [hiddenRooms.academy, { ...duetEntrance, x: secretSpots.academy.x, y: ground },
-    { ...academyDoor, y: ground, classic: true, theme: "classroom", name: "Gusu · Büyük Akademi", length: 780,
+    { ...academyDoor, y: ground, classic: true, key: "Q", theme: "classroom", name: "Gusu · Büyük Akademi", length: 780,
       hint: "Öğrenciler yerlerini aldı. Salonun ortasında Lan Qiren’in dersine katıl." }],
   cloud: [hiddenRooms.cloud, windEntrance, { ...cloudPavilion, y: ground, classic: true, theme: "restaurant",
     name: "Bulut Köprüsü · Seyir Köşkü Restoranı", hint: "Bir masaya yaklaş ve otur. Lotus kökü çorbası canını yeniler." }],
@@ -4475,6 +4475,7 @@ function drawWoodenRoomExit(camera) {
 
 function nearPortal(portal) {
   if (portal === hiddenRooms.cloud) return Math.abs(player.x - portal.x) <= 18 && Math.abs(player.y - portal.y) <= 3;
+  if (portal.theme === "restaurant") return Math.abs(player.x - portal.x) <= 22 && player.y === portal.y;
   return Math.abs(player.x - portal.x) <= (portal.level === undefined ? 25 : 32)
     && Math.abs(player.y - portal.y) <= 5;
 }
@@ -4486,7 +4487,7 @@ function activeEntrance() {
     if (sideRoom.finished && sideRoom.theme === "escape" && nearPortal(escapeSummitPortal)) return escapeSummitPortal;
     return nearPortal(roomEntryPortal) ? roomEntryPortal : null;
   }
-  const side = roomPortals[current.theme]?.find(portal => (!portal.classic || portal === hiddenRooms.cloud)
+  const side = roomPortals[current.theme]?.find(portal => portal.key !== "Q"
     && nearPortal(portal) && roomPortalVisible(portal));
   return side ?? chapterPortals[levelIndex].find(nearPortal) ?? null;
 }
@@ -5855,7 +5856,6 @@ function enter(index, spawnX) {
   if (current.theme === "nightless") stageVillagers.push(...outerSeals);
   if (!boss) stageVillagers.unshift({ x: current.theme === "cloud" ? 123 : levelIndex ? 117 : 42, name: "Meditasyon Taşı", style: "checkpoint" });
   if (current.theme === "academy") stageVillagers.push(academyDoor);
-  if (current.theme === "cloud") stageVillagers.push(cloudPavilion);
   if (rescued && current.theme === "academy") {
     const lines = diyaloglar.donusKarsilamalari.akademi;
     stageVillagers = stageVillagers.map(npc => {
