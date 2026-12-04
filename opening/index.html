@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#100c1e">
   <title>Ruhani Yolculuk</title>
-  <link rel="stylesheet" href="style.css?v=acilis-orijinal">
+  <link rel="stylesheet" href="style.css?v=portal-1">
   <script src="diyaloglar.js?v=20261204" defer></script>
   <script src="backgrounds-water.js" defer></script>
   <script src="backgrounds-mountains.js" defer></script>
@@ -17,7 +17,7 @@
   <script src="nur-skill.js" defer></script>
   <script src="player-sprites.js" defer></script>
   <script src="overhaul-sprites.js?v=batu-seals-3" defer></script>
-  <script src="game.js?v=acilis-sinematigi" defer></script>
+  <script src="game.js?v=portal-1" defer></script>
 </head>
 <body>
   <audio id="chenqing" preload="metadata" src="assets/haunted-canyon-flute.mp3"></audio>
@@ -59,15 +59,15 @@
           <div class="tutorial-keyboard">
             <span><kbd>A</kbd> <kbd>D</kbd> veya <kbd>←</kbd> <kbd>→</kbd> Yürü</span>
             <span><kbd>Boşluk</kbd> Zıpla</span>
-            <span><kbd>E</kbd> Asa / Yan rotaya gir</span>
+            <span><kbd>E</kbd> Asa / Kapı kullan</span>
             <span><kbd>F</kbd> Qi at</span>
             <span><kbd>Q</kbd> Konuş / Etkileş</span>
             <span><kbd>S</kbd> Platformdan in</span>
             <span><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> Yetenekler</span>
             <span><kbd>J</kbd> Defter</span>
           </div>
-          <p class="tutorial-touch">Oklarla yürü. <b>Zıpla</b> veya <b>İn</b> ile platform değiştir. <b>Asa</b> ve <b>Büyü</b> ile saldır. Karakterlerin yanında <b>Konuş</b> düğmesine dokun.</p>
-          <p class="tutorial-route">Önceki bölüme dönmek için yolun sol ucuna ilerle.</p>
+          <p class="tutorial-touch">Oklarla yürü. <b>Zıpla</b> veya <b>İn</b> ile platform değiştir. <b>Asa</b> ve <b>Büyü</b> ile saldır. Karakterlerin yanında <b>Konuş</b> düğmesine dokun. Kapının yanında <b>Gir</b> veya <b>Çık</b> düğmesini kullan.</p>
+          <p class="tutorial-route">Bölüm kapıları yolun uçlarında. Yan rotadan dönmek için çıkış kapısına yaklaş.</p>
         </div>
         <div id="tutorial-thorns" hidden>
           <strong>Bambu Ormanı · Dikenli tuzaklar</strong>
@@ -76,7 +76,7 @@
         <button id="tutorial-dismiss" class="tutorial-dismiss" type="button" aria-label="Rehberi kapat">×</button>
       </section>
       <div id="mist-clock" class="mist-clock" aria-label="Sis rotasında kalan süre" hidden></div>
-      <div class="room-actions" aria-label="Keşif alanı">
+      <div class="room-actions" aria-label="Kapılar ve keşif alanı">
         <button id="room-action" type="button" hidden></button>
         <button id="room-music" type="button" hidden>Guqin’i çal</button>
         <button id="room-task" type="button" hidden></button>
@@ -113,7 +113,6 @@
         <strong id="dialogue-speaker"></strong>
         <span id="dialogue-line"></span>
       </div>
-      <div id="scene-wipe" class="scene-wipe" aria-hidden="true" hidden></div>
       <div id="cover" class="overlay cover">
         <div class="intro">
           <div class="eyebrow"><span></span> RUHANİ DAĞIN SINAVI</div>

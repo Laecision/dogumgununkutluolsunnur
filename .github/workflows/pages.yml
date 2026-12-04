@@ -31,6 +31,8 @@ jobs:
           install -m 644 journal/*.png site/assets/journal/
           install -m 644 opening/diyaloglar.js opening/game.js opening/index.html opening/style.css site/
           install -m 644 opening/assets/opening-cinematic.mp4 site/assets/
+          install -d site/assets/portals
+          install -m 644 opening/assets/portals/*.webp site/assets/portals/
           test -s site/index.html
           test -s site/overhaul/animations.json
       - uses: actions/upload-pages-artifact@v4

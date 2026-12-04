@@ -16,7 +16,7 @@ const ui = Object.fromEntries(
   ["stage", "cover", "start", "ending", "replay", "defeat", "defeat-reason", "retry", "hud", "health-bar", "qi-count", "ammo-hud", "ammo-count", "zone", "notice", "touch", "villagers", "dialogue", "dialogue-speaker", "dialogue-line", "skills", "boss-hud", "boss-health"]
     .concat(["continue", "assist", "room-action", "room-music", "room-task", "guqin-puzzle", "guqin-status", "guqin-repeat", "mist-clock", "memory-ending",
       "equipment", "reward", "reward-title", "reward-text", "reward-preview", "reward-equip", "reward-close",
-      "journal-button", "journal", "journal-pages", "journal-close", "birthday", "academy-lesson", "lesson-text", "lesson-options", "scene-wipe", "journey-choice", "journey-answer-one", "journey-answer-two", "sage-health", "chapter-card", "chapter-name", "journal-image", "journal-caption", "journal-place", "journal-description", "journal-memory", "journal-prev", "journal-next", "journal-page",
+      "journal-button", "journal", "journal-pages", "journal-close", "birthday", "academy-lesson", "lesson-text", "lesson-options", "journey-choice", "journey-answer-one", "journey-answer-two", "sage-health", "chapter-card", "chapter-name", "journal-image", "journal-caption", "journal-place", "journal-description", "journal-memory", "journal-prev", "journal-next", "journal-page",
       "play-tutorial", "tutorial-controls", "tutorial-thorns", "tutorial-toggle", "tutorial-dismiss", "settings-button", "game-settings"])
     .map(id => [id, document.getElementById(id)])
 );
@@ -160,7 +160,7 @@ const festivalMemories = [
   ["heartBamboo", "Bambuların altında", "#c3dcb1"],
   ["guqin", "Lan Yi’nin ezgisi", "#acdfff"]
 ];
-const wipeHalf = 23;
+const portalLegTicks = 120;
 const chapterFade = 25;
 const chapterHold = 120;
 const academyDoor = { x: 913, name: "Büyük Akademi’ye gir", style: "academy-door" };
@@ -352,7 +352,7 @@ let heldJourneySeal = null;
 let bossRemark = 0;
 let duelWatch = 0;
 let duelTruce = 0;
-let sceneWipe = null;
+let portalTravel = null;
 let chapterAge = Infinity;
 let tutorialTime = 0;
 let journalIndex = 0;
@@ -758,12 +758,6 @@ function drawExplorationLedge(camera, width, ravine) {
     const px = x - 69 + i * 8 + Math.sin(time * .045 + i) * 4;
     rect(ctx, "#bce9f4ce", px, y + 10 + i * 4, 4, 1);
   }
-  const gate = y - 15 + Math.round(Math.sin(time * .07) * 2);
-  const post = x - 26;
-  rect(ctx, "#293945", post - 1, gate, 2, y - gate);
-  rect(ctx, "#a6d9eb", post - 4, gate - 7, 8, 7);
-  rect(ctx, "#4d7290", post - 3, gate - 6, 6, 4);
-  rect(ctx, "#d5eff6", post - 2, gate - 5, 4, 1);
 }
 
 const springMusician = { x: 340, style: "lan-yi", face: 1, seated: "guqin" };
@@ -1579,6 +1573,10 @@ function drawSideRoom() {
   else if (sideRoom.theme === "meditation") drawMoonSanctuary(camera, width);
   else if (sideRoom.theme === "wind") drawWindTrail(camera, width);
   else drawMoonRoof(camera, width);
+  if (!sideRoom.release) {
+    drawPortal(roomEntryPortal, current.theme, camera);
+    if (sideRoom.theme === "escape" && sideRoom.finished) drawPortal(escapeSummitPortal, current.theme, camera);
+  }
   if (!sideRoom.release && !(sideRoom.theme === "terrace" && cansuAtFestival())) drawCompanion(camera);
   if (!sideRoom.release && !sideRoom.meditatingTogether) drawSageEscort(camera);
   if (sideRoom.sisterHug) {
@@ -2346,7 +2344,7 @@ function drawVillager(npc, camera, foot = ground) {
     actor(ctx, x, y, { wise: true, meditating: true });
     return;
   }
-  if (npc.style === "secret" || npc.style === "terrace") {
+  if (npc.style === "secret") {
     drawRouteMarker(npc.x, camera, "#efd497");
     return;
   }
@@ -2830,22 +2828,6 @@ function drawOuterCourt(camera, width) {
   }
   for (const x of [1101, 1171, 1260, 1397, 1480, 1584, 1652, 1719, 1837]) wenTorch(x - camera, ground - 1);
   backgroundHall(gate, ground - 29, 1.17, wenHalls, 5);
-  rect(ctx, "#201925", gate - 47, ground - 57, 94, 57);
-  for (const post of [gate - 42, gate + 34]) {
-    rect(ctx, "#43313d", post, ground - 60, 9, 60);
-    rect(ctx, "#b28273", post + 2, ground - 60, 2, 52);
-    rect(ctx, "#78525a", post - 2, ground - 9, 13, 9);
-  }
-  rect(ctx, "#916254", gate - 39, ground - 50, 79, 3);
-  if (outerGateOpen()) {
-    rect(ctx, "#a5544668", gate - 19, ground - 43, 38, 43);
-    rect(ctx, "#b671565e", gate - 31, ground - 3, 62, 3);
-  } else {
-    rect(ctx, "#5e3a47", gate - 32, ground - 47, 65, 47);
-    for (let bar = -30; bar <= 30; bar += 6) rect(ctx, "#321e2b", gate + bar, ground - 45, 3, 45);
-    rect(ctx, "#a26c5f", gate - 31, ground - 34, 62, 2);
-    rect(ctx, "#a26c5f", gate - 31, ground - 9, 62, 2);
-  }
   for (const [i, seal] of outerSeals.entries()) {
     const x = gate - 7 + i * 14;
     const lit = outerGateOpen() || memories.has(seal.memory);
@@ -3549,7 +3531,6 @@ function playerSpritePose(gear) {
     return { name: "jump", age: 0, face, frame: hop < .16 ? 0 : hop < .43 ? 1 : hop < .61 ? 2 : 3 };
   }
   if (mode === "lost") return { name: "defeat", age: nurDefeatFrames ? nurDefeatFrames - 1 : Infinity, face };
-  if (sceneWipe && sceneWipe.frame < wipeHalf) return { name: "back", age: 0, face };
   if (pendingShot || rangedRelease?.at === time) {
     return { name: "cast", age: pendingShot ? rangedWindup - pendingShot.remaining : rangedWindup, face: pendingShot?.face ?? rangedRelease.face };
   }
@@ -3604,6 +3585,7 @@ function drawNurGroundContact(camera) {
 }
 
 function drawPlayer(camera, width) {
+  if (portalTravel) return drawPortalTraveler(camera);
   for (const spell of spells) {
     const blend = Math.max(0, (spell.life - 22) / 6);
     const x = spell.x - camera + (spell.visualOffsetX || 0) * blend;
@@ -3619,12 +3601,11 @@ function drawPlayer(camera, width) {
   }
   drawParticles(camera);
   drawSkillEffects(camera);
-  const entering = (sceneWipe?.entryLead ?? 0) > 0 && sceneWipe.frame <= wipeHalf;
   const hurtAge = time - nurHurtAt;
   const hurt = !nurDefeatFrames && hurtAge < nurHurtDuration ? (hurtAge + 1) / nurHurtDuration : 0;
   const skillAge = time - nurSkillAt;
   const skillProgress = skillAge / nurSkillDuration;
-  const skill = skillProgress >= 0 && skillProgress < 1 && !entering && !hurt && !nurDefeatFrames;
+  const skill = skillProgress >= 0 && skillProgress < 1 && !hurt && !nurDefeatFrames;
   const skillLift = skill ? Math.max(.08, Math.min(1, skillProgress * 5, (1 - skillProgress) * 6)) : 0;
   const gear = playerSprites.gearFor(equipped);
   if (pendingShot) {
@@ -3641,7 +3622,7 @@ function drawPlayer(camera, width) {
       : "Mevcut çizim";
     if (spriteDebugStatus.textContent !== status) spriteDebugStatus.textContent = status;
   }
-  if (entering || hurt || nurDefeatFrames || useSprite && showReaction
+  if (hurt || nurDefeatFrames || useSprite && showReaction
     || sageGreeting || sideRoom && sideRoom.theme !== "yiling"
     || invulnerable === 0 || Math.floor(invulnerable / 5) % 2 === 0) {
     if (player.grounded) drawNurGroundContact(camera);
@@ -3649,9 +3630,7 @@ function drawPlayer(camera, width) {
       const swing = meleeCooldown > meleeRecovery - 19 ? (meleeRecovery - meleeCooldown + 1) / 19 : 0;
       const pose = nurMotionPose({
         walking: !hurt && !skill && !nurDefeatFrames && player.grounded && player.moving,
-        walkCycle: time * .36,
-        entering,
-        entryProgress: entering ? Math.min(1, sceneWipe.frame / wipeHalf) : 0
+        walkCycle: time * .36
       });
       actor(ctx, player.x - camera, player.y, {
         ...pose,
@@ -3663,9 +3642,9 @@ function drawPlayer(camera, width) {
         skillProgress: skill ? skillProgress : 0,
         skillShout: skill && skillProgress >= .18 && skillProgress < .78,
         casting: castPoseFrames && !hurt && !nurDefeatFrames ? Math.pow(castPoseFrames / 12, .7) : 0,
-        swing: skill || hurt || entering || nurDefeatFrames ? 0 : swing,
+        swing: skill || hurt || nurDefeatFrames ? 0 : swing,
         bow: greetingTime ? Math.sin(Math.PI * greetingTime / 33) : 0,
-        pet: player.pet, showStaff: !sageGreeting && !entering, embrace: sageGreeting?.embrace
+        pet: player.pet, showStaff: !sageGreeting, embrace: sageGreeting?.embrace
       });
     }
   }
@@ -3840,7 +3819,6 @@ function drawBackgroundDuel(site, camera, width) {
 
 function draw() {
   refreshRoomControls();
-  drawWipe();
   drawChapter();
   if (sideRoom) {
     drawSideRoom();
@@ -3918,10 +3896,7 @@ function draw() {
     }
     drawLevelObstacles(camera, width);
     if (theme === "gusu") drawMistRoute(camera);
-    if (theme === "academy" && yilingOpen) drawRouteMarker(hiddenRooms.academy.x, camera, "#d1c7e8");
-    const entrance = journeyEntrance();
-    if (entrance) drawRouteMarker(entrance.x, camera, entrance === windEntrance ? "#9de6e0" : "#ffe0be");
-    if (theme === "nightless") drawRouteMarker(hiddenRooms.nightless.x, camera, "#e78c62");
+    if (!arriving) drawChapterPortals(camera);
   }
   if (title) {
     const x = Math.floor(width * .75);
@@ -3990,21 +3965,6 @@ function drawCinemaBars(width, bar) {
   rect(ctx, "#080b14", 0, 0, width, bar);
   rect(ctx, "#080b14", 0, height - bar, width, bar);
 }
-function beginWipe(change, entering = false) {
-  if (sceneWipe) return;
-  clearInput();
-  sceneWipe = { frame: 0, change, entryLead: entering && !reduceMotion ? 10 : 0 };
-}
-function drawWipe() {
-  const cover = ui["scene-wipe"];
-  cover.hidden = !sceneWipe;
-  if (!sceneWipe) return;
-  const frame = sceneWipe.frame;
-  const lead = sceneWipe.entryLead;
-  const amount = frame <= wipeHalf ? Math.max(0, (frame - lead) / (wipeHalf - lead)) : (wipeHalf * 2 - frame) / wipeHalf;
-  cover.style.setProperty("transform", "scaleX(" + amount + ")");
-}
-
 function announceChapter(name) {
   ui.zone.textContent = name;
   ui["chapter-name"].textContent = name;
@@ -4036,7 +3996,7 @@ function drawChapter() {
 }
 
 function canTalk(npc) {
-  if (sceneWipe || !visibleVillager(npc)) return false;
+  if (portalTravel || !visibleVillager(npc)) return false;
   if (npc.style === "return-talk") return mode === "play" && player.grounded && !!sageEscort
     && Math.abs(player.x - npc.x) <= talkRadius && Math.abs(player.x - sageEscort.x) < 113;
   if (npc.style === "twin-hold" || npc.style === "twin-finish") return mode === "play" && player.grounded
@@ -4049,7 +4009,6 @@ function canTalk(npc) {
 }
 function visibleVillager(npc) {
   if (npc.seal && memories.has(npc.seal.key)) return false;
-  if (npc.style === "academy-door") return memories.has("academyInvite");
   if (npc.style === "secret") {
     const completed = memories.has(npc.memory);
     const revealed = npc.memory === "duet" ? completed || equipped.has("escape") : !completed && equipped.has("escape");
@@ -4121,16 +4080,6 @@ function speakTo(npc) {
     return;
   }
   if (speakJourney(npc)) return;
-  if (npc.style === "cloud-rest") {
-    useRoomEntrance({ theme: "restaurant", name: "Bulut Köprüsü · Seyir Köşkü Restoranı",
-      hint: "Bir masaya yaklaş ve otur. Lotus kökü çorbası canını yeniler." });
-    return;
-  }
-  if (npc.style === "academy-door") {
-    useRoomEntrance({ theme: "classroom", name: "Gusu · Büyük Akademi", length: 780,
-      hint: "Öğrenciler yerlerini aldı. Salonun ortasında Lan Qiren’in dersine katıl." });
-    return;
-  }
   if (npc.style === "court-seal") {
     if (!outerGateOpen() && !memories.has(npc.memory)) {
       recordMemory(npc.memory);
@@ -4173,16 +4122,8 @@ function speakTo(npc) {
     return;
   }
   if (npc.style === "secret") {
-    if (!memories.has("guqin")) {
-      showNotice("Taştaki üç tel işareti Soğuk Pınar Mağarası’ndaki Lan Yi’yi hatırlatıyor.", 280, { x: npc.x, y: ground, lift: 44 });
-    } else {
-      useRoomEntrance(duetEntrance);
-    }
-    return;
-  }
-  if (npc.style === "terrace") {
-    useRoomEntrance({ theme: "terrace", name: "Lotus Pier · Son Fener Terası",
-      hint: "Son feneri bırakmak için iskelenin ortasına ilerle." });
+    showNotice("Taştaki üç tel işareti Soğuk Pınar Mağarası’ndaki Lan Yi’yi hatırlatıyor.", 280,
+      { x: npc.x, y: ground, lift: 44 });
     return;
   }
   if (npc.style === "lan-seal") {
@@ -4237,10 +4178,6 @@ function speakTo(npc) {
   ui.stage.focus({ preventScroll: true });
 }
 function talkToNearby() {
-  if (activeEntrance() === duetEntrance) {
-    speakTo(secretSpots.academy);
-    return;
-  }
   if (conversation && canTalk(conversation.npc)) {
     speakTo(conversation.npc);
     return;
@@ -4402,6 +4339,9 @@ function validSave(value) {
     && (value.memories === undefined || Array.isArray(value.memories) && value.memories.every(id => Object.hasOwn(memoryNames, id)))
     && (value.equipped === undefined || Array.isArray(value.equipped) && value.equipped.every(id =>
       Object.hasOwn(rewards, id) && value.memories?.includes(id)))
+    && (value.room === undefined || (roomPortals[levels[value.index].theme] ?? []).some(portal =>
+      portal.theme === value.room?.theme && Number.isFinite(value.room.x) && Math.abs(value.room.x - portal.x) <= 25
+      && typeof value.room.finished === "boolean"))
     && (value.guardianDefeated === undefined || typeof value.guardianDefeated === "boolean")
     && (value.guardianRitual === undefined || typeof value.guardianRitual === "boolean")
     && (value.yilingOpen === undefined || typeof value.yilingOpen === "boolean")
@@ -4416,6 +4356,7 @@ function persistEntry() {
 function captureSave() {
   entrySave = { index: levelIndex, x: checkpoint, ammo: ammo + Number(!!pendingShot), story, qi: [...collected], defeated: [...defeated],
     memories: [...memories], equipped: [...equipped], guardianDefeated, guardianRitual, yilingOpen, learnedNotes };
+  if (sideRoom) entrySave.room = { theme: sideRoom.theme, x: sideRoom.returnPlayer.x, finished: !!sideRoom.finished };
   persistEntry();
 }
 function rememberStory(next) {
@@ -4423,24 +4364,212 @@ function rememberStory(next) {
   entrySave = { ...entrySave, story };
   persistEntry();
 }
-function activeEntrance() {
-  if (mode !== "play" || sideRoom || !player.grounded) return null;
-  const courtyard = secretSpots.academy;
-  if (current.theme === "academy" && memories.has("guqin")
-    && Math.abs(player.x - courtyard.x) <= 18 && canTalk(courtyard)) return duetEntrance;
-  const unlocked = journeyEntrance();
-  return [unlocked, hiddenRooms[current.theme]].find(entrance => entrance
-    && (entrance.theme !== "yiling" || yilingOpen)
-    && Math.abs(player.x - entrance.x) <= 18 && Math.abs(player.y - entrance.y) <= 3) ?? null;
+const smallPortalHeight = 58;
+const largePortalHeight = 88;
+const roomEntryPortal = { x: 34, y: ground };
+const escapeSummitPortal = { x: 626, y: escapeSteps.at(-1)[2] };
+const chapterPortals = levels.map((level, index) => {
+  const previous = index > 0 ? { x: 47, y: ground, level: index - 1, theme: levels[index - 1].theme } : null;
+  const next = index < levels.length - 1 ? {
+    x: level.theme === "nightless" ? outerGateX : level.length - 38, y: ground,
+    level: index + 1, theme: levels[index + 1].theme
+  } : null;
+  return [previous, next].filter(Boolean);
+});
+const roomPortals = {
+  lotus: [{ ...secretSpots.lotus, x: 726, y: ground, theme: "terrace", hint: "Son feneri bırakmak için iskelenin ortasına ilerle." }],
+  gusu: [hiddenRooms.gusu, meditationEntrance],
+  academy: [hiddenRooms.academy, { ...duetEntrance, x: secretSpots.academy.x, y: ground },
+    { ...academyDoor, x: 904, y: ground, theme: "classroom", name: "Gusu · Büyük Akademi", length: 780,
+      hint: "Öğrenciler yerlerini aldı. Salonun ortasında Lan Qiren’in dersine katıl." }],
+  cloud: [hiddenRooms.cloud, windEntrance, { ...cloudPavilion, y: ground, theme: "restaurant",
+    name: "Bulut Köprüsü · Seyir Köşkü Restoranı", hint: "Bir masaya yaklaş ve otur. Lotus kökü çorbası canını yeniler." }],
+  nightless: [hiddenRooms.nightless]
+};
+const portalAtlases = new Map();
+
+function roomPortalVisible(portal) {
+  switch (portal.theme) {
+    case "terrace": return memories.has("rescued");
+    case "yiling": return yilingOpen;
+    case "duet": return memories.has("guqin") && visibleVillager(secretSpots.academy);
+    case "classroom": return memories.has("academyInvite");
+    case "meditation": return portal === journeyEntrance();
+    case "wind": return portal === journeyEntrance();
+    default: return true;
+  }
 }
+
+function chapterPortalLock(portal) {
+  if (portal.level < levelIndex) {
+    return boss && !["waiting", "kneeling", "meditating", "freed"].includes(boss.phase) ? "Önce karşılaşmayı tamamla." : "";
+  }
+  if (lakeEscort?.phase === "follow") return "Önce Wei Wuxian’la konuş.";
+  if (current.theme !== "nightless") return "";
+  if (!outerGateOpen()) return "Taş Avlu kapalı · " + outerSeals.filter(seal => memories.has(seal.memory)).length + " / 2 mühür etkin.";
+  if (collected.size < requiredQi) return "Taş Avlu kapısı için " + (requiredQi - collected.size) + " qi daha gerekiyor.";
+  return "";
+}
+
+function nearPortal(portal) {
+  return Math.abs(player.x - portal.x) <= (portal.level === undefined ? 25 : 32)
+    && Math.abs(player.y - portal.y) <= 5;
+}
+
+function activeEntrance() {
+  if (mode !== "play" || portalTravel || !player.grounded || sageGreeting
+    || sideRoom?.release || sideRoom?.vision || sideRoom?.sisterHug || returnTalk?.choosing) return null;
+  if (sideRoom) {
+    if (sideRoom.finished && sideRoom.theme === "escape" && nearPortal(escapeSummitPortal)) return escapeSummitPortal;
+    return nearPortal(roomEntryPortal) ? roomEntryPortal : null;
+  }
+  const side = roomPortals[current.theme]?.find(portal => nearPortal(portal) && roomPortalVisible(portal));
+  return side ?? chapterPortals[levelIndex].find(nearPortal) ?? null;
+}
+
+function drawPortal(portal, theme, camera, locked = false) {
+  const y = portal.y;
+  const h = Math.min(portal.level === undefined ? smallPortalHeight : largePortalHeight, y - 2);
+  const w = Math.round(h * 96 / 90);
+  const x = Math.round(portal.x - camera - w / 2);
+  if (x + w < 0 || x >= canvas.width) return;
+  let atlas = portalAtlases.get(theme);
+  if (!atlas) {
+    atlas = new Image();
+    atlas.src = "assets/portals/" + theme + ".webp";
+    portalAtlases.set(theme, atlas);
+  }
+  if (!atlas.complete || !atlas.naturalWidth) return;
+  const index = reduceMotion ? 0 : Math.floor(((portalTravel?.frame ?? 0) + time) / 5) % 32;
+  if (locked) {
+    ctx.save();
+    ctx.globalAlpha = .48;
+  }
+  ctx.drawImage(atlas, (index % 8) * 96, Math.floor(index / 8) * 90, 96, 90, x, y - h, w, h);
+  if (locked) {
+    ctx.restore();
+    const center = x + Math.floor(w / 2);
+    ctx.strokeStyle = "#e2a376";
+    ctx.strokeRect(center - 3, y - 32, 6, 6);
+    rect(ctx, "#2f193d", center - 6, y - 28, 12, 9);
+    rect(ctx, "#ebb17e", center - 1, y - 25, 2, 4);
+  }
+}
+
+function drawChapterPortals(camera) {
+  for (const portal of chapterPortals[levelIndex]) {
+    const x = portal.x - camera;
+    if (x >= -50 && x <= canvas.width + 50) drawPortal(portal, portal.theme, camera, !!chapterPortalLock(portal));
+  }
+  for (const portal of roomPortals[current.theme] ?? []) {
+    if (roomPortalVisible(portal)) drawPortal(portal, portal.theme, camera);
+  }
+}
+
+function drawPortalTraveler(camera) {
+  const travel = portalTravel;
+  const progress = travel.amount;
+  const full = travel.arrival ? progress : 1 - progress;
+  if (full <= .025) return;
+  const size = .08 + full * .92;
+  const gear = playerSprites.gearFor(equipped);
+  const clip = travel.arrival ? "walk" : "back";
+  ctx.save();
+  ctx.translate(Math.round(player.x - camera), Math.round(player.y));
+  ctx.scale(size, size);
+  ctx.globalAlpha = Math.min(1, full * 2.5);
+  if (!gear || !playerSprites.draw(ctx, 0, 0, gear, clip, travel.frame / 60, player.face)) {
+    actor(ctx, 0, 0, { face: player.face, showStaff: true, gait: Math.sin(travel.frame * .37) });
+  }
+  ctx.restore();
+}
+
+function startPortalTravel(portal, arrive) {
+  clearInput();
+  clearPendingShot();
+  resetReturnTalk();
+  clearHeldJourneySeal();
+  duelWatch = 0;
+  conversation = null;
+  petting = null;
+  ui.dialogue.hidden = true;
+  ui.notice.hidden = true;
+  portalTravel = { frame: 0, amount: 0, from: { x: player.x, y: player.y }, portal, arrive, arrival: false };
+  player.face = Math.sign(portal.x - player.x) || player.face;
+  player.moving = false;
+  ui.stage.focus({ preventScroll: true });
+}
+
+function stepPortalTravel(delta) {
+  const travel = portalTravel;
+  travel.frame = Math.min(portalLegTicks * 2, travel.frame + delta);
+  if (!travel.arrival && travel.frame >= portalLegTicks) {
+    travel.arrival = travel.arrive();
+    player.face = Math.sign(travel.arrival.x - travel.arrival.portal.x) || player.face;
+  }
+  const arrival = travel.arrival;
+  const gate = arrival ? arrival.portal : travel.portal;
+  const progress = (travel.frame - (arrival ? portalLegTicks : 0)) / portalLegTicks;
+  const eased = progress * progress * (3 - 2 * progress);
+  const midY = Math.max(12, gate.y - (gate.level === undefined ? 16 : 23));
+  const position = arrival || travel.from;
+  const full = arrival ? eased : 1 - eased;
+  travel.amount = eased;
+  player.x = gate.x + (position.x - gate.x) * full;
+  player.y = midY + (position.y - midY) * full;
+  if (travel.frame >= portalLegTicks * 2) {
+    portalTravel = null;
+    player.moving = false;
+    placeFollowers();
+  }
+}
+
+function useRoomEntrance() {
+  const portal = activeEntrance();
+  if (!portal) return false;
+  if (sideRoom) {
+    const returning = sideRoom.returnPortal;
+    startPortalTravel(portal, () => {
+      changeRoom();
+      const onPlatform = player.platform ?? current.ground.find(([left, width]) => player.y === ground
+        && player.x >= left && player.x <= left + width);
+      const intended = Math.abs(player.x - returning.x) > 15 ? player.x : returning.x + (player.x < returning.x ? -18 : 18);
+      const x = onPlatform ? Math.max(onPlatform[0] + 5, Math.min(onPlatform[0] + onPlatform[1] - 5, intended)) : player.x;
+      captureSave();
+      return { portal: returning, x, y: player.y };
+    });
+  } else if (portal.level !== undefined) {
+    const lock = chapterPortalLock(portal);
+    if (lock) {
+      showNotice(lock, 150);
+      return false;
+    }
+    const old = levelIndex;
+    const previous = portal.level < old;
+    startPortalTravel(portal, () => {
+      if (previous && current.theme === "chamber") for (const seal of outerSeals) memories.add(seal.memory);
+      enter(portal.level, previous ? levels[portal.level].length - 37 : undefined);
+      const receiving = chapterPortals[levelIndex].find(gate => gate.level === old);
+      if (previous && (current.theme !== "lotus" || !memories.has("rescued"))) showNotice("Önceki bölüm · " + current.name, 130);
+      return { portal: receiving, x: receiving.x + (previous ? -30 : 30), y: receiving.y };
+    });
+  } else {
+    const returning = { ...player };
+    startPortalTravel(portal, () => {
+      changeRoom(portal);
+      sideRoom.returnPlayer = returning;
+      captureSave();
+      return { portal: roomEntryPortal, x: 64, y: ground };
+    });
+  }
+  return true;
+}
+
 function journeyEntrance() {
   if (!memories.has("rescued")) return null;
   if (current.theme === "gusu" && memories.has("twinSeal")) return meditationEntrance;
   if (current.theme === "cloud" && memories.has("bridgeSeal")) return windEntrance;
   return null;
-}
-function sideRoomExitShortcut() {
-  return !!sideRoom && (sideRoom.theme !== "yiling" || !sideRoom.guardian.alive || player.x < 90);
 }
 function mistLetterAvailable() {
   return !memories.has("letter") || !memories.has("lan-gift");
@@ -4483,12 +4612,13 @@ function refreshRoomControls() {
     const zone = player.x >= 1040 ? "Nightless City · Dış Avlu" : current.name;
     if (ui.zone.textContent !== zone) ui.zone.textContent = zone;
   }
-  const fighting = sideRoom && !sideRoomExitShortcut();
-  const label = sideRoom?.release || sideRoom?.vision || sideRoom?.sisterHug ? "" : sideRoom ? fighting ? "Rotaya dön" : "Rotaya dön [E]" : activeEntrance() ? "Keşif alanına gir [E]" : "";
+  const portal = activeEntrance();
+  const label = !portal ? "" : sideRoom ? "Kapıdan çık [E]" : portal.level !== undefined
+    ? levels[portal.level].name + " [E]" : portal.name + " [E]";
   const button = ui["room-action"];
   button.hidden = !label;
   if (button.textContent !== label) button.textContent = label;
-  const mobileLabel = sideRoom ? fighting ? "Asa" : "Çık" : label ? "Gir" : "Asa";
+  const mobileLabel = portal ? sideRoom ? "Çık" : "Gir" : "Asa";
   if (meleeButton.textContent !== mobileLabel) meleeButton.textContent = mobileLabel;
   ui["room-music"].hidden = sideRoom?.theme !== "spring";
   const task = sideRoom?.theme === "spring" && Math.abs(player.x - 340) < 84
@@ -4540,16 +4670,6 @@ function leaveSideRoom() {
   hitPause = 0;
   refreshBossHealth();
 }
-function useRoomEntrance(requested) {
-  if (sceneWipe || sideRoom?.release || sideRoom?.vision || sideRoom?.sisterHug || sageGreeting) return false;
-  duelWatch = 0;
-  resetReturnTalk();
-  const entrance = sideRoom ? null : requested?.theme ? requested : activeEntrance();
-  if (!sideRoom && !entrance) return false;
-  clearHeldJourneySeal();
-  beginWipe(() => changeRoom(entrance), !!entrance);
-  return true;
-}
 function changeRoom(entrance) {
   if (sideRoom) {
     if (sideRoom.release) return false;
@@ -4567,7 +4687,7 @@ function changeRoom(entrance) {
   const hiddenButtons = touchButtons.filter(button => ["jump", "cast", "drop", "talk"].includes(button.dataset.action))
     .map(button => [button, button.hidden]);
   hiddenButtons.forEach(([button]) => { button.hidden = true; });
-  sideRoom = { ...entrance, returnPlayer: player, hiddenButtons, length: entrance.length ?? (entrance.theme === "escape" ? 700 : 660) };
+  sideRoom = { ...entrance, returnPlayer: player, returnPortal: entrance, hiddenButtons, length: entrance.length ?? (entrance.theme === "escape" ? 700 : 660) };
   if (["duet", "terrace", "restaurant", "classroom", "roof", "meditation", "wind"].includes(sideRoom.theme)) talkButton.hidden = false;
   if (sideRoom.theme === "wind") sideRoom.rungChimes = new Set(memories.has("windTravelerFreed") ? windChimes.keys() : []);
   if (sideRoom.theme === "escape") {
@@ -4705,7 +4825,7 @@ function recordMemory(key) {
   captureSave();
 }
 function openJournal() {
-  if (mode !== "play" || sceneWipe || ui.reward.open || ui.journal.open || sideRoom?.release || sideRoom?.sisterHug || sageGreeting || returnTalk?.choosing) return;
+  if (mode !== "play" || portalTravel || ui.reward.open || ui.journal.open || sideRoom?.release || sideRoom?.sisterHug || sageGreeting || returnTalk?.choosing) return;
   clearInput();
   journalIndex = Math.max(0, journalEntries.findIndex(entry => entry.place === (sideRoom ?? current).theme));
   showJournalPage();
@@ -4862,7 +4982,7 @@ function chooseGuqinPattern() {
   return notes;
 }
 function startGuqin(repeat = false) {
-  if (sceneWipe || !["spring", "duet"].includes(sideRoom?.theme) || Math.abs(player.x - 340) >= 84) return;
+  if (portalTravel || !["spring", "duet"].includes(sideRoom?.theme) || Math.abs(player.x - 340) >= 84) return;
   enableFightSound();
   guqin.pause();
   ui.notice.hidden = true;
@@ -4940,7 +5060,7 @@ function pickGuqinNote(note) {
   } else ui["guqin-status"].textContent = puzzle.index + " / " + puzzle.notes.length + " nota doğru.";
 }
 function useRoomTask() {
-  if (sceneWipe || sideRoom?.vision || sideRoom?.sisterHug) return;
+  if (portalTravel || sideRoom?.vision || sideRoom?.sisterHug) return;
   if (sideRoom?.theme === "wind") {
     if (nearWindTraveler()) {
       greetWindTraveler();
@@ -5446,7 +5566,7 @@ function stepEscape() {
     room.run = 0;
     room.finished = true;
     claimReward("escape");
-    showNotice("Wen Geçidi’ni aştın. E ile Nightless City’ye dön.", 400);
+    showNotice("Wen Geçidi’ni aştın. Zirvedeki kapıya yaklaş ve E ile Nightless City’ye dön.", 400);
   } else if (p.y > height + 24) {
     fallFromMap();
   } else if (room.run && p.y >= escapeLava()) {
@@ -5512,11 +5632,9 @@ function enter(index, spawnX) {
   if (boss?.phase === "meditating") stageVillagers.push(restingSage);
   if (boss?.phase === "kneeling") stageVillagers.push(cursedSage);
   const spot = secretSpots[current.theme];
-  if (spot && (spot.style !== "terrace" || rescued)) stageVillagers.push(spot);
+  if (spot?.style === "secret" && !memories.has("guqin")) stageVillagers.push(spot);
   if (current.theme === "gusu") stageVillagers.push({ x: 472, y: 176, name: "Lan Mührü", style: "lan-seal" });
   if (current.theme === "nightless") stageVillagers.push(...outerSeals);
-  if (current.theme === "cloud") stageVillagers.push(cloudPavilion);
-  if (current.theme === "academy") stageVillagers.push(academyDoor);
   if (!boss) stageVillagers.unshift({ x: 42, name: "Meditasyon Taşı", style: "checkpoint" });
   if (rescued && current.theme === "academy") {
     const lines = diyaloglar.donusKarsilamalari.akademi;
@@ -5799,6 +5917,17 @@ function restoreRun(save) {
   ui.touch.hidden = false;
   ui.skills.hidden = false;
   enter(save.index, save.x);
+  if (save.room) {
+    const entrance = roomPortals[current.theme]?.find(portal => portal.theme === save.room.theme);
+    if (entrance) {
+      player.x = save.room.x;
+      player.y = entrance.y;
+      player.platform = platforms.find(([left, width, y]) => y === entrance.y && player.x >= left && player.x <= left + width) ?? null;
+      changeRoom(entrance);
+      if (sideRoom.theme === "escape") sideRoom.finished = save.room.finished;
+      captureSave();
+    }
+  }
   ui.stage.focus({ preventScroll: true });
 }
 function retry() {
@@ -5818,7 +5947,9 @@ function closeDefeat() {
   ui.defeat.hidden = true;
 }
 function held(action) {
-  return [...keys].some(code => keyActions[code] === action) || [...pointers.values()].some(value => value === action);
+  for (const code of keys) if (keyActions[code] === action) return true;
+  for (const value of pointers.values()) if (value === action) return true;
+  return false;
 }
 function petMovement(p, interrupted) {
   if (!petting) return 0;
@@ -6084,7 +6215,7 @@ function drawSkillIcons() {
 }
 
 function activateSkill(index) {
-  if (mode !== "play" || sageGreeting || sceneWipe || sideRoom && sideRoom.theme !== "yiling" || lakeEscort?.phase === "talk"
+  if (mode !== "play" || sageGreeting || portalTravel || sideRoom && sideRoom.theme !== "yiling" || lakeEscort?.phase === "talk"
     || skillTimers[index] || hitPause || (index === 1 && wardActive)) return;
   const p = player;
   if (index === 0) {
@@ -6422,9 +6553,8 @@ function updateLakeEscort() {
 }
 function step(delta = 1) {
   if (ui.reward.open || ui.journal.open || ui["game-settings"].open) return;
-  if (sceneWipe) {
-    if (++sceneWipe.frame === wipeHalf) sceneWipe.change();
-    if (sceneWipe.frame >= wipeHalf * 2) sceneWipe = null;
+  if (portalTravel) {
+    stepPortalTravel(delta);
     return;
   }
   chapterAge += delta;
@@ -6599,25 +6729,7 @@ function step(delta = 1) {
     claimReward("lan-gift");
     showNotice("Lan Qiren’in mektubunu ve Gece Mührü Kıyafeti’ni buldun.", 270);
   }
-  if (levelIndex > 0 && p.x <= 14 && direction < 0 && (!boss || ["waiting", "kneeling", "meditating", "freed"].includes(boss.phase))) {
-    const previous = levelIndex - 1;
-    if (current.theme === "chamber") for (const seal of outerSeals) memories.add(seal.memory);
-    beginWipe(() => {
-      enter(previous, levels[previous].length - 37);
-      if (current.theme !== "lotus" || !memories.has("rescued")) showNotice("Önceki bölüm · " + current.name, 130);
-    });
-    return;
-  }
-  if (levelIndex < levels.length - 1 && p.x >= current.length - 18) {
-    if (lakeEscort?.phase === "follow") return;
-    if (levels[levelIndex + 1].bossX && collected.size < requiredQi) {
-      const message = "Kale odasını açmak için " + (requiredQi - collected.size) + " qi daha gerekiyor.";
-      if (ui.notice.hidden || ui.notice.textContent !== message) showNotice(message);
-      return;
-    }
-    const next = levelIndex + 1;
-    beginWipe(() => enter(next));
-  }
+
 }
 
 function tickSkills() {
@@ -6660,7 +6772,7 @@ ui.journal.addEventListener("close", () => {
   ui.stage.focus({ preventScroll: true });
 });
 ui.equipment.addEventListener("click", () => {
-  if (mode === "play" && !sceneWipe && !sageGreeting && !sideRoom?.release) openReward(Object.keys(rewards).find(id => memories.has(id)));
+  if (mode === "play" && !portalTravel && !sageGreeting && !sideRoom?.release) openReward(Object.keys(rewards).find(id => memories.has(id)));
 });
 document.querySelectorAll("[data-reward]").forEach(button => {
   button.addEventListener("click", () => openReward(button.dataset.reward));
@@ -6695,7 +6807,7 @@ ui["tutorial-dismiss"].addEventListener("click", () => {
 });
 ui["settings-button"].addEventListener("click", () => {
   clearInput();
-  ui["game-settings"].showModal();
+  if (!portalTravel) ui["game-settings"].showModal();
 });
 ui["game-settings"].addEventListener("close", () => {
   if (mode === "play") ui.stage.focus({ preventScroll: true });
@@ -6736,7 +6848,7 @@ window.addEventListener("keydown", event => {
     }
     return;
   }
-  if (mode !== "play" || sceneWipe || ui.reward.open || sideRoom?.release || sageGreeting) return;
+  if (mode !== "play" || portalTravel || ui.reward.open || sideRoom?.release || sageGreeting) return;
   if (sideRoom?.vision) return;
   if (event.code === "KeyJ" && !event.repeat) {
     event.preventDefault();
@@ -6745,13 +6857,13 @@ window.addEventListener("keydown", event => {
   }
   const skillKey = /^(?:Digit|Numpad)([1-3])$/.exec(event.code);
   const action = keyActions[event.code];
-  if (sideRoom || action === "melee" && activeEntrance()) {
-    const yiling = sideRoom?.theme === "yiling";
-    if (action === "melee" && (!sideRoom || sideRoomExitShortcut())) {
-      event.preventDefault();
-      if (!event.repeat) useRoomEntrance();
-      return;
-    }
+  if (action === "melee" && activeEntrance()) {
+    event.preventDefault();
+    if (!event.repeat) useRoomEntrance();
+    return;
+  }
+  if (sideRoom) {
+    const yiling = sideRoom.theme === "yiling";
     if (sideRoom && !event.repeat && (!yiling && skillKey || action === "talk")) {
       event.preventDefault();
       if (skillKey && sideRoom.theme === "classroom") answerLesson(Number(skillKey[1]) - 1);
@@ -6788,11 +6900,15 @@ window.addEventListener("keydown", event => {
 });
 window.addEventListener("keyup", event => keys.delete(event.code));
 window.addEventListener("blur", clearInput);
-document.addEventListener("visibilitychange", () => { if (document.hidden) clearInput(); });
+document.addEventListener("visibilitychange", () => {
+  previous = 0;
+  if (document.hidden) clearInput();
+  else draw();
+});
 touchButtons.forEach(button => {
   button.addEventListener("pointerdown", event => {
-    if (returnTalk?.choosing || mode !== "play" || sceneWipe || ui.reward.open || ui.journal.open || sideRoom?.release || sideRoom?.vision || sageGreeting || lakeEscort?.phase === "talk" || event.button !== 0) return;
-    if (button.dataset.action === "melee" && (sideRoomExitShortcut() || activeEntrance())) {
+    if (returnTalk?.choosing || mode !== "play" || portalTravel || ui.reward.open || ui.journal.open || sideRoom?.release || sideRoom?.vision || sageGreeting || lakeEscort?.phase === "talk" || event.button !== 0) return;
+    if (button.dataset.action === "melee" && activeEntrance()) {
       event.preventDefault();
       useRoomEntrance();
       return;
@@ -6855,9 +6971,20 @@ let accumulator = 0;
 function frame(timestamp) {
   const elapsed = previous ? timestamp - previous : 0;
   previous = timestamp;
-  if (mode === "arrival") {
+  if (document.hidden) {
+    accumulator = 0;
+    requestAnimationFrame(frame);
+    return;
+  }
+  let redraw = mode === "arrival" || !!portalTravel;
+  if (portalTravel) {
+    accumulator = 0;
+    step(Math.min(elapsed, 250) * 60 / 1000);
+  } else if (mode === "arrival") {
     accumulator = 0;
     step(elapsed * 60 / 1000);
+  } else if (ui.reward.open || ui.journal.open || ui["game-settings"].open) {
+    accumulator = 0;
   } else if (mode === "lost") {
     accumulator = 0;
     const defeatDuration = Math.max(nurDefeatDuration, playerSprites.duration(playerSprites.gearFor(equipped), "defeat"));
@@ -6868,6 +6995,7 @@ function frame(timestamp) {
   } else {
     accumulator += Math.min(elapsed, 50);
     while (accumulator >= 1000 / 60) {
+      redraw = true;
       const previousPlayer = player;
       const wasGrounded = player.grounded;
       step();
@@ -6878,7 +7006,7 @@ function frame(timestamp) {
       accumulator -= 1000 / 60;
     }
   }
-  if (mode !== "lost") draw();
+  if (mode !== "lost" && redraw) draw();
   requestAnimationFrame(frame);
 }
 spawn(checkpoint);
