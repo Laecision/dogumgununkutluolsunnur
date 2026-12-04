@@ -16,7 +16,7 @@ const ui = Object.fromEntries(
   ["stage", "cover", "start", "ending", "replay", "defeat", "defeat-reason", "retry", "hud", "health-bar", "qi-count", "ammo-hud", "ammo-count", "zone", "notice", "touch", "villagers", "dialogue", "dialogue-speaker", "dialogue-line", "skills", "boss-hud", "boss-health"]
     .concat(["continue", "assist", "room-action", "room-music", "room-task", "guqin-puzzle", "guqin-status", "guqin-repeat", "mist-clock", "memory-ending",
       "equipment", "reward", "reward-title", "reward-text", "reward-preview", "reward-equip", "reward-close",
-      "journal-button", "journal", "journal-pages", "journal-close", "birthday", "academy-lesson", "lesson-text", "lesson-options", "journey-choice", "journey-answer-one", "journey-answer-two", "sage-health", "chapter-card", "chapter-name", "journal-image", "journal-caption", "journal-place", "journal-description", "journal-memory", "journal-prev", "journal-next", "journal-page",
+      "journal-button", "journal", "journal-pages", "journal-close", "birthday", "academy-lesson", "lesson-text", "lesson-options", "classic-room-wipe", "journey-choice", "journey-answer-one", "journey-answer-two", "sage-health", "chapter-card", "chapter-name", "journal-image", "journal-caption", "journal-place", "journal-description", "journal-memory", "journal-prev", "journal-next", "journal-page",
       "play-tutorial", "tutorial-controls", "tutorial-thorns", "tutorial-toggle", "tutorial-dismiss", "settings-button", "game-settings"])
     .map(id => [id, document.getElementById(id)])
 );
@@ -161,6 +161,7 @@ const festivalMemories = [
   ["guqin", "Lan Yi’nin ezgisi", "#acdfff"]
 ];
 const portalLegTicks = 120;
+const classicWipeHalf = 23;
 const chapterFade = 25;
 const chapterHold = 120;
 const academyDoor = { x: 913, name: "Büyük Akademi’ye gir", style: "academy-door" };
@@ -964,8 +965,8 @@ function drawSuibianDrop(camera) {
 
 function drawWenEscape(camera, width) {
   drawEscapeReference(camera, width);
-  const summit = 623 - camera;
-  stoneLantern(summit, escapeSteps.at(-1)[2]);
+  const summit = escapeSummitPortal.x - camera;
+  stoneLantern(582 - camera, escapeSteps.at(-1)[2]);
   for (const [worldX, w, y] of [[0,139,ground], ...escapeSteps]) {
     const x = worldX - camera;
     pixelShape("#2b2028", [[x,y],[x+w,y],[x+w-10,y+11],[x+w-20,y+19],[x+28,y+16],[x+11,y+23]]);
@@ -1218,7 +1219,7 @@ function drawTerraceShore(camera, width, rise) {
     const x = 24 + i * 33 - camera * .84;
     const y = shore + 7 + hash(i + 261) * (ground - shore - 8) + Math.sin(time * .038 + i) * .7;
     if (i % 3 === 1) drawFestivalLantern(x, y, .58 + hash(i + 4) * .3, true);
-    else lotus(x, y, .36 + hash(i + 38) * .22, "#f2aed0");
+    else lotus(portalDecorationX(x, camera, y, 7, 7), y, .36 + hash(i + 38) * .22, "#f2aed0");
   }
 }
 
@@ -1894,6 +1895,7 @@ function stepCompanion() {
   companion.y += ((sniff ? ground : player.y) - companion.y) * .24;
 }
 function drawCompanion(camera) {
+  if (portalTravel && !portalTravel.classic) return;
   if (!companion || !equipped.has("escape")) return;
   ctx.save();
   ctx.translate(Math.round(companion.x - camera), Math.round(companion.y));
@@ -1913,6 +1915,7 @@ function placeFollowers() {
   stepSageEscort();
 }
 function drawSageEscort(camera) {
+  if (portalTravel && !portalTravel.classic) return;
   if (!sageEscort) return;
   const { x, y, face, moving, swing, invulnerable: protection } = sageEscort;
   const ascension = sageGreeting ? Math.min(1, Math.max(0, (sageGreeting.frame - sageHugFrames) / 30)) : 0;
@@ -2826,7 +2829,7 @@ function drawOuterCourt(camera, width) {
     rect(ctx, "#a7786f", x - half - 3, ground - 13, half * 2 + 6, 2);
     backgroundHall(x, ground - 12, scale, wenHalls, 7);
   }
-  for (const x of [1101, 1171, 1260, 1397, 1480, 1584, 1652, 1719, 1837]) wenTorch(x - camera, ground - 1);
+  for (const x of [1101, 1171, 1260, 1397, 1480, 1584, 1652, 1719, 1867]) wenTorch(x - camera, ground - 1);
   backgroundHall(gate, ground - 29, 1.17, wenHalls, 5);
   for (const [i, seal] of outerSeals.entries()) {
     const x = gate - 7 + i * 14;
@@ -3531,6 +3534,7 @@ function playerSpritePose(gear) {
     return { name: "jump", age: 0, face, frame: hop < .16 ? 0 : hop < .43 ? 1 : hop < .61 ? 2 : 3 };
   }
   if (mode === "lost") return { name: "defeat", age: nurDefeatFrames ? nurDefeatFrames - 1 : Infinity, face };
+  if (portalTravel?.classic && !portalTravel.switched) return { name: "back", age: 0, face };
   if (pendingShot || rangedRelease?.at === time) {
     return { name: "cast", age: pendingShot ? rangedWindup - pendingShot.remaining : rangedWindup, face: pendingShot?.face ?? rangedRelease.face };
   }
@@ -3585,7 +3589,7 @@ function drawNurGroundContact(camera) {
 }
 
 function drawPlayer(camera, width) {
-  if (portalTravel) return drawPortalTraveler(camera);
+  if (portalTravel && !portalTravel.classic) { drawPortalTraveler(camera); return; }
   for (const spell of spells) {
     const blend = Math.max(0, (spell.life - 22) / 6);
     const x = spell.x - camera + (spell.visualOffsetX || 0) * blend;
@@ -3819,6 +3823,7 @@ function drawBackgroundDuel(site, camera, width) {
 
 function draw() {
   refreshRoomControls();
+  drawClassicRoomWipe();
   drawChapter();
   if (sideRoom) {
     drawSideRoom();
@@ -3997,6 +4002,9 @@ function drawChapter() {
 
 function canTalk(npc) {
   if (portalTravel || !visibleVillager(npc)) return false;
+  if (npc.style === "academy-door" || npc.style === "cloud-rest") {
+    return mode === "play" && player.grounded && player.y === ground && Math.abs(player.x - npc.x) <= 22;
+  }
   if (npc.style === "return-talk") return mode === "play" && player.grounded && !!sageEscort
     && Math.abs(player.x - npc.x) <= talkRadius && Math.abs(player.x - sageEscort.x) < 113;
   if (npc.style === "twin-hold" || npc.style === "twin-finish") return mode === "play" && player.grounded
@@ -4008,6 +4016,7 @@ function canTalk(npc) {
     && (!["rabbit", "sage-invite", "sage-cleanse"].includes(npc.style) || player.grounded);
 }
 function visibleVillager(npc) {
+  if (npc.style === "academy-door") return memories.has("academyInvite");
   if (npc.seal && memories.has(npc.seal.key)) return false;
   if (npc.style === "secret") {
     const completed = memories.has(npc.memory);
@@ -4080,6 +4089,11 @@ function speakTo(npc) {
     return;
   }
   if (speakJourney(npc)) return;
+  if (npc.style === "academy-door" || npc.style === "cloud-rest") {
+    const entrance = roomPortals[current.theme].find(portal => portal.classic && portal.style === npc.style);
+    if (entrance) enterClassicRoom(entrance);
+    return;
+  }
   if (npc.style === "court-seal") {
     if (!outerGateOpen() && !memories.has(npc.memory)) {
       recordMemory(npc.memory);
@@ -4340,7 +4354,8 @@ function validSave(value) {
     && (value.equipped === undefined || Array.isArray(value.equipped) && value.equipped.every(id =>
       Object.hasOwn(rewards, id) && value.memories?.includes(id)))
     && (value.room === undefined || (roomPortals[levels[value.index].theme] ?? []).some(portal =>
-      portal.theme === value.room?.theme && Number.isFinite(value.room.x) && Math.abs(value.room.x - portal.x) <= 25
+      portal.theme === value.room?.theme && Number.isFinite(value.room.x)
+      && Math.abs(value.room.x - portal.x) <= (portal.classic ? talkRadius : 25)
       && typeof value.room.finished === "boolean"))
     && (value.guardianDefeated === undefined || typeof value.guardianDefeated === "boolean")
     && (value.guardianRitual === undefined || typeof value.guardianRitual === "boolean")
@@ -4367,22 +4382,28 @@ function rememberStory(next) {
 const smallPortalHeight = 58;
 const largePortalHeight = 88;
 const roomEntryPortal = { x: 34, y: ground };
-const escapeSummitPortal = { x: 626, y: escapeSteps.at(-1)[2] };
+const escapeSummitPortal = { x: 626, y: escapeSteps.at(-1)[2], height: 48 };
+const chapterEndLayouts = {
+  lake: { inset: 23, height: 42 },
+  bamboo: { inset: 32, height: 56 },
+  academy: { inset: 42, height: 74 }
+};
 const chapterPortals = levels.map((level, index) => {
-  const previous = index > 0 ? { x: 47, y: ground, level: index - 1, theme: levels[index - 1].theme } : null;
+  const { inset = 52, height } = chapterEndLayouts[level.theme] ?? {};
+  const previous = index > 0 ? { x: 47, y: ground, height: 72, level: index - 1, theme: levels[index - 1].theme } : null;
   const next = index < levels.length - 1 ? {
-    x: level.theme === "nightless" ? outerGateX : level.length - 38, y: ground,
-    level: index + 1, theme: levels[index + 1].theme
+    x: level.theme === "nightless" ? outerGateX : level.length - inset,
+    y: ground, height, level: index + 1, theme: levels[index + 1].theme
   } : null;
   return [previous, next].filter(Boolean);
 });
 const roomPortals = {
-  lotus: [{ ...secretSpots.lotus, x: 726, y: ground, theme: "terrace", hint: "Son feneri bırakmak için iskelenin ortasına ilerle." }],
+  lotus: [{ ...secretSpots.lotus, x: 704, y: ground, theme: "terrace", hint: "Son feneri bırakmak için iskelenin ortasına ilerle." }],
   gusu: [hiddenRooms.gusu, meditationEntrance],
   academy: [hiddenRooms.academy, { ...duetEntrance, x: secretSpots.academy.x, y: ground },
-    { ...academyDoor, x: 904, y: ground, theme: "classroom", name: "Gusu · Büyük Akademi", length: 780,
+    { ...academyDoor, y: ground, classic: true, theme: "classroom", name: "Gusu · Büyük Akademi", length: 780,
       hint: "Öğrenciler yerlerini aldı. Salonun ortasında Lan Qiren’in dersine katıl." }],
-  cloud: [hiddenRooms.cloud, windEntrance, { ...cloudPavilion, y: ground, theme: "restaurant",
+  cloud: [hiddenRooms.cloud, windEntrance, { ...cloudPavilion, y: ground, classic: true, theme: "restaurant",
     name: "Bulut Köprüsü · Seyir Köşkü Restoranı", hint: "Bir masaya yaklaş ve otur. Lotus kökü çorbası canını yeniler." }],
   nightless: [hiddenRooms.nightless]
 };
@@ -4423,13 +4444,46 @@ function activeEntrance() {
     if (sideRoom.finished && sideRoom.theme === "escape" && nearPortal(escapeSummitPortal)) return escapeSummitPortal;
     return nearPortal(roomEntryPortal) ? roomEntryPortal : null;
   }
-  const side = roomPortals[current.theme]?.find(portal => nearPortal(portal) && roomPortalVisible(portal));
+  const side = roomPortals[current.theme]?.find(portal => !portal.classic && nearPortal(portal) && roomPortalVisible(portal));
   return side ?? chapterPortals[levelIndex].find(nearPortal) ?? null;
+}
+
+function portalHeight(portal) {
+  return Math.min(portal.height ?? (portal.level === undefined ? smallPortalHeight : largePortalHeight), portal.y - 2);
+}
+
+function portalDecorationX(x, camera, y, radius, rise) {
+  const worldX = x + camera;
+  let left = worldX;
+  let right = worldX;
+  const include = portal => {
+    const h = portalHeight(portal);
+    if (y < portal.y - h || y - rise > portal.y) return;
+    const margin = Math.ceil(h * 96 / 180) + radius + 4;
+    if (portal.x + margin <= left || portal.x - margin >= right) return;
+    left = Math.min(left, portal.x - margin);
+    right = Math.max(right, portal.x + margin);
+  };
+  if (sideRoom) {
+    include(roomEntryPortal);
+    if (sideRoom.theme === "escape" && sideRoom.finished) include(escapeSummitPortal);
+  } else if (mode === "play") {
+    let formerLeft, formerRight;
+    do {
+      formerLeft = left;
+      formerRight = right;
+      for (const portal of chapterPortals[levelIndex]) include(portal);
+      for (const portal of roomPortals[current.theme] ?? []) {
+        if (portal.classic ? portalTravel?.arrival?.portal === portal : roomPortalVisible(portal)) include(portal);
+      }
+    } while (left !== formerLeft || right !== formerRight);
+  }
+  return (worldX - left < right - worldX ? left : right) - camera;
 }
 
 function drawPortal(portal, theme, camera, locked = false) {
   const y = portal.y;
-  const h = Math.min(portal.level === undefined ? smallPortalHeight : largePortalHeight, y - 2);
+  const h = portalHeight(portal);
   const w = Math.round(h * 96 / 90);
   const x = Math.round(portal.x - camera - w / 2);
   if (x + w < 0 || x >= canvas.width) return;
@@ -4462,8 +4516,97 @@ function drawChapterPortals(camera) {
     if (x >= -50 && x <= canvas.width + 50) drawPortal(portal, portal.theme, camera, !!chapterPortalLock(portal));
   }
   for (const portal of roomPortals[current.theme] ?? []) {
-    if (roomPortalVisible(portal)) drawPortal(portal, portal.theme, camera);
+    if (portal.classic) {
+      if (portalTravel?.arrival?.portal === portal) {
+        ctx.save();
+        ctx.globalAlpha *= Math.min(1, (1 - portalTravel.amount) * 5);
+        drawPortal(portal, portal.theme, camera);
+        ctx.restore();
+      }
+    } else if (roomPortalVisible(portal)) drawPortal(portal, portal.theme, camera);
   }
+}
+
+function enterClassicRoom(entrance) {
+  if (portalTravel || sideRoom || !roomPortalVisible(entrance)) return;
+  clearInput();
+  clearPendingShot();
+  clearHeldJourneySeal();
+  resetReturnTalk();
+  duelWatch = 0;
+  conversation = null;
+  ui.dialogue.hidden = true;
+  portalTravel = { classic: entrance, frame: 0, switched: false };
+  ui.stage.focus({ preventScroll: true });
+}
+
+function drawClassicRoomWipe() {
+  const cover = ui["classic-room-wipe"];
+  const travel = portalTravel?.classic ? portalTravel : null;
+  cover.hidden = !travel;
+  if (!travel) return;
+  const lead = reduceMotion ? 0 : 10;
+  const effect = travel.frame <= classicWipeHalf
+    ? Math.max(0, (travel.frame - lead) / (classicWipeHalf - lead))
+    : (classicWipeHalf * 2 - travel.frame) / classicWipeHalf;
+  cover.style.transform = "scaleX(" + effect + ")";
+}
+
+function portalFollowers() {
+  const party = [];
+  if (sageEscort && memories.has("rescued")) party.push({ type: "batu", pose: { ...sageEscort } });
+  if (companion && equipped.has("escape")) party.push({ type: "rabbit", pose: { ...companion } });
+  return party;
+}
+
+function seatPortalFollowers(destination) {
+  player.x = destination.x;
+  player.y = destination.y;
+  placeFollowers();
+  if (!sageEscort && !companion) return;
+  const length = sideRoom?.length ?? current.length;
+  const span = sideRoom
+    ? sideRoom.theme === "escape" && player.y !== ground ? escapeSteps.find(step => step[2] === player.y) : [12, length - 24]
+    : player.y === ground ? current.ground.find(([x, w]) => player.x >= x && player.x <= x + w)
+      : platforms.find(([x, w, y]) => player.y === y && player.x >= x && player.x <= x + w);
+  const min = span ? span[0] + 7 : 13;
+  const max = span ? span[0] + span[1] - 7 : length - 13;
+  const offsets = [30, -25];
+  let batuLandingX = null;
+  for (const [index, follower] of [sageEscort, companion].entries()) {
+    if (!follower) continue;
+    const shift = offsets[index] * player.face;
+    const safe = x => x >= min && x <= max && (batuLandingX === null || Math.abs(x - batuLandingX) >= 12)
+      && (sideRoom || !touchesRock(x, player.y, index ? 5 : 8, 39));
+    const x = [player.x + shift, player.x - shift, player.x + shift / 2, player.x - shift / 2, min, max].find(safe);
+    if (x !== undefined) Object.assign(follower, { x, y: player.y, face: player.face });
+    if (follower === sageEscort) {
+      batuLandingX = follower.x;
+      if (player.y !== ground && !sideRoom && span && x !== undefined) follower.platform = span;
+    }
+  }
+}
+
+function drawPortalFollower(follower, gate, full, camera, frame) {
+  const { pose, type } = follower;
+  const x = gate.x + (pose.x - gate.x) * full;
+  const y = gate.y - (gate.level === undefined ? 16 : 23);
+  const foot = Math.max(12, y);
+  const size = .08 + full * .92;
+  ctx.save();
+  ctx.translate(Math.round(x - camera), Math.round(foot + (pose.y - foot) * full));
+  ctx.scale(size, size);
+  ctx.globalAlpha = Math.min(1, full * 2.5);
+  if (type === "rabbit") {
+    ctx.scale(pose.face, 1);
+    drawRabbit(0, 0, false, 1, false, ctx, true);
+  } else {
+    const animation = { face: pose.face, ticks: frame, step: Math.floor(frame / 8) % 5 };
+    overhaulSprites.draw(ctx, "batu_walk", 0, 0, animation);
+    const grip = overhaulSprites.anchor("batu_walk", "grip", animation);
+    if (grip) overhaulSprites.draw(ctx, "batu_blade", grip[0], grip[1], { face: pose.face, angle: pose.face * .72 });
+  }
+  ctx.restore();
 }
 
 function drawPortalTraveler(camera) {
@@ -4472,6 +4615,8 @@ function drawPortalTraveler(camera) {
   const full = travel.arrival ? progress : 1 - progress;
   if (full <= .025) return;
   const size = .08 + full * .92;
+  const gate = travel.arrival ? travel.arrival.portal : travel.portal;
+  for (const follower of travel.followers) drawPortalFollower(follower, gate, full, camera, travel.frame);
   const gear = playerSprites.gearFor(equipped);
   const clip = travel.arrival ? "walk" : "back";
   ctx.save();
@@ -4494,7 +4639,7 @@ function startPortalTravel(portal, arrive) {
   petting = null;
   ui.dialogue.hidden = true;
   ui.notice.hidden = true;
-  portalTravel = { frame: 0, amount: 0, from: { x: player.x, y: player.y }, portal, arrive, arrival: false };
+  portalTravel = { frame: 0, amount: 0, from: { x: player.x, y: player.y }, portal, arrive, arrival: false, followers: portalFollowers() };
   player.face = Math.sign(portal.x - player.x) || player.face;
   player.moving = false;
   ui.stage.focus({ preventScroll: true });
@@ -4502,10 +4647,22 @@ function startPortalTravel(portal, arrive) {
 
 function stepPortalTravel(delta) {
   const travel = portalTravel;
+  if (travel.classic) {
+    travel.frame = Math.min(classicWipeHalf * 2, travel.frame + delta);
+    if (!travel.switched && travel.frame >= classicWipeHalf) {
+      travel.switched = true;
+      changeRoom(travel.classic);
+      captureSave();
+    }
+    if (travel.frame >= classicWipeHalf * 2) portalTravel = null;
+    return;
+  }
   travel.frame = Math.min(portalLegTicks * 2, travel.frame + delta);
   if (!travel.arrival && travel.frame >= portalLegTicks) {
     travel.arrival = travel.arrive();
     player.face = Math.sign(travel.arrival.x - travel.arrival.portal.x) || player.face;
+    seatPortalFollowers(travel.arrival);
+    travel.followers = portalFollowers();
   }
   const arrival = travel.arrival;
   const gate = arrival ? arrival.portal : travel.portal;
@@ -4520,7 +4677,6 @@ function stepPortalTravel(delta) {
   if (travel.frame >= portalLegTicks * 2) {
     portalTravel = null;
     player.moving = false;
-    placeFollowers();
   }
 }
 
@@ -4533,8 +4689,11 @@ function useRoomEntrance() {
       changeRoom();
       const onPlatform = player.platform ?? current.ground.find(([left, width]) => player.y === ground
         && player.x >= left && player.x <= left + width);
-      const intended = Math.abs(player.x - returning.x) > 15 ? player.x : returning.x + (player.x < returning.x ? -18 : 18);
-      const x = onPlatform ? Math.max(onPlatform[0] + 5, Math.min(onPlatform[0] + onPlatform[1] - 5, intended)) : player.x;
+      const clear = Math.ceil(portalHeight(returning) * 96 / 180) + 12;
+      const intended = returning.x + (player.x < returning.x ? -clear : clear);
+      const place = x => onPlatform ? Math.max(onPlatform[0] + 6, Math.min(onPlatform[0] + onPlatform[1] - 6, x)) : player.x;
+      const x = [place(intended), place(2 * returning.x - intended), player.x]
+        .find(candidate => !touchesRock(candidate, player.y, 8, 39)) ?? player.x;
       captureSave();
       return { portal: returning, x, y: player.y };
     });
@@ -4551,7 +4710,13 @@ function useRoomEntrance() {
       enter(portal.level, previous ? levels[portal.level].length - 37 : undefined);
       const receiving = chapterPortals[levelIndex].find(gate => gate.level === old);
       if (previous && (current.theme !== "lotus" || !memories.has("rescued"))) showNotice("Önceki bölüm · " + current.name, 130);
-      return { portal: receiving, x: receiving.x + (previous ? -30 : 30), y: receiving.y };
+      const clear = Math.ceil(portalHeight(receiving) * 96 / 180) + 10;
+      const direction = previous ? -1 : 1;
+      const target = receiving.x + direction * clear;
+      let x = target;
+      while (x > 18 && x < current.length - 18 && touchesRock(x, receiving.y, 8, 39)) x += direction * 8;
+      if (x <= 18 || x >= current.length - 18) x = receiving.x;
+      return { portal: receiving, x, y: receiving.y };
     });
   } else {
     const returning = { ...player };
@@ -4559,7 +4724,7 @@ function useRoomEntrance() {
       changeRoom(portal);
       sideRoom.returnPlayer = returning;
       captureSave();
-      return { portal: roomEntryPortal, x: 64, y: ground };
+      return { portal: roomEntryPortal, x: 75, y: ground };
     });
   }
   return true;
@@ -5635,7 +5800,9 @@ function enter(index, spawnX) {
   if (spot?.style === "secret" && !memories.has("guqin")) stageVillagers.push(spot);
   if (current.theme === "gusu") stageVillagers.push({ x: 472, y: 176, name: "Lan Mührü", style: "lan-seal" });
   if (current.theme === "nightless") stageVillagers.push(...outerSeals);
-  if (!boss) stageVillagers.unshift({ x: 42, name: "Meditasyon Taşı", style: "checkpoint" });
+  if (!boss) stageVillagers.unshift({ x: current.theme === "cloud" ? 123 : levelIndex ? 117 : 42, name: "Meditasyon Taşı", style: "checkpoint" });
+  if (current.theme === "academy") stageVillagers.push(academyDoor);
+  if (current.theme === "cloud") stageVillagers.push(cloudPavilion);
   if (rescued && current.theme === "academy") {
     const lines = diyaloglar.donusKarsilamalari.akademi;
     stageVillagers = stageVillagers.map(npc => {
