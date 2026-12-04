@@ -58,7 +58,7 @@ const reportDialogue = [
 ];
 const hiddenRooms = {
   gusu: { theme: "spring", x: 824, y: 110, name: "Gusu · Soğuk Pınar Mağarası", hint: "Lan Yi · Liu Shui (Akan Su)" },
-  cloud: { theme: "roof", x: 1025, y: 103, name: "Gusu · Ay Işığında Çatı", hint: "Wei Wuxian ve Lan Zhan, çatıdaki pirinç şarabını paylaşıyor." },
+  cloud: { theme: "roof", classic: true, x: 1025, y: 103, name: "Gusu · Ay Işığında Çatı", hint: "Wei Wuxian ve Lan Zhan, çatıdaki pirinç şarabını paylaşıyor." },
   academy: { theme: "yiling", x: 626, y: ground, name: "Yiling · Mezar Tepeleri", hint: "Wen Ning ve Wen halkı ileride. Tılsıma ulaşmak için Xuanwu’yu yen." },
   nightless: { theme: "escape", x: 931, y: ground, name: "Nightless City · Wen Geçidi", hint: "Çanı geçince lav yükselecek. İşaretli taşlardan yukarı çık." }
 };
@@ -754,6 +754,12 @@ function drawExplorationLedge(camera, width, ravine) {
     for (const offset of [-25, -13, 13, 25]) rect(ctx, "#b7d0d4", x + offset, y - 10, 2, 10);
     rect(ctx, "#86a6b8", x - 25, y - 7, 52, 2);
     cloud(x - 54, y + 5, 105, "#d6dcec99", "#edf2f7");
+    const post = x - 26;
+    const light = y - 15 + Math.round(Math.sin(time * .07) * 2);
+    rect(ctx, "#293945", post - 1, light, 2, y - light);
+    rect(ctx, "#a6d9eb", post - 4, light - 7, 8, 7);
+    rect(ctx, "#4d7290", post - 3, light - 6, 6, 4);
+    rect(ctx, "#d5eff6", post - 2, light - 5, 4, 1);
   }
   for (let i = 0; i < 4; i++) {
     const px = x - 69 + i * 8 + Math.sin(time * .045 + i) * 4;
@@ -1575,7 +1581,8 @@ function drawSideRoom() {
   else if (sideRoom.theme === "wind") drawWindTrail(camera, width);
   else drawMoonRoof(camera, width);
   if (!sideRoom.release) {
-    drawPortal(roomEntryPortal, current.theme, camera);
+    if (hasWoodenRoomExit()) drawWoodenRoomExit(camera);
+    else drawPortal(roomEntryPortal, current.theme, camera);
     if (sideRoom.theme === "escape" && sideRoom.finished) drawPortal(escapeSummitPortal, current.theme, camera);
   }
   if (!sideRoom.release && !(sideRoom.theme === "terrace" && cansuAtFestival())) drawCompanion(camera);
@@ -4432,7 +4439,42 @@ function chapterPortalLock(portal) {
   return "";
 }
 
+function hasWoodenRoomExit() {
+  return sideRoom?.theme === "classroom" || sideRoom?.theme === "restaurant";
+}
+
+function drawWoodenRoomExit(camera) {
+  const x = Math.round(roomEntryPortal.x - camera);
+  const y = roomEntryPortal.y;
+  if (x < -25 || x > canvas.width + 25) return;
+  const classroom = sideRoom.theme === "classroom";
+  const frame = classroom ? "#303043" : "#382838";
+  const trim = classroom ? "#9c8291" : "#ad7960";
+  const oak = classroom ? "#66515c" : "#825744";
+  const shaded = classroom ? "#453747" : "#583a35";
+  const metal = classroom ? "#d3bbc6" : "#e0b77f";
+  rect(ctx, frame, x - 22, y - 54, 44, 54);
+  rect(ctx, trim, x - 23, y - 55, 46, 3);
+  rect(ctx, trim, x - 19, y - 51, 2, 49);
+  rect(ctx, shaded, x - 16, y - 50, 32, 50);
+  for (let i = 0; i < 5; i++) {
+    const left = x - 15 + i * 6;
+    rect(ctx, oak, left, y - 49, 5, 46);
+    rect(ctx, trim, left, y - 47, 1, 41);
+  }
+  for (const dy of [-38, -16]) {
+    rect(ctx, frame, x - 16, y + dy, 32, 4);
+    rect(ctx, trim, x - 15, y + dy, 30, 1);
+    rect(ctx, metal, x - 13, y + dy + 2, 2, 1);
+  }
+  rect(ctx, frame, x + 8, y - 29, 6, 7);
+  rect(ctx, metal, x + 9, y - 28, 4, 4);
+  rect(ctx, frame, x + 10, y - 27, 2, 2);
+  rect(ctx, trim, x - 22, y - 2, 44, 2);
+}
+
 function nearPortal(portal) {
+  if (portal === hiddenRooms.cloud) return Math.abs(player.x - portal.x) <= 18 && Math.abs(player.y - portal.y) <= 3;
   return Math.abs(player.x - portal.x) <= (portal.level === undefined ? 25 : 32)
     && Math.abs(player.y - portal.y) <= 5;
 }
@@ -4444,7 +4486,8 @@ function activeEntrance() {
     if (sideRoom.finished && sideRoom.theme === "escape" && nearPortal(escapeSummitPortal)) return escapeSummitPortal;
     return nearPortal(roomEntryPortal) ? roomEntryPortal : null;
   }
-  const side = roomPortals[current.theme]?.find(portal => !portal.classic && nearPortal(portal) && roomPortalVisible(portal));
+  const side = roomPortals[current.theme]?.find(portal => (!portal.classic || portal === hiddenRooms.cloud)
+    && nearPortal(portal) && roomPortalVisible(portal));
   return side ?? chapterPortals[levelIndex].find(nearPortal) ?? null;
 }
 
@@ -4528,7 +4571,12 @@ function drawChapterPortals(camera) {
 }
 
 function enterClassicRoom(entrance) {
-  if (portalTravel || sideRoom || !roomPortalVisible(entrance)) return;
+  if (portalTravel || sideRoom || !roomPortalVisible(entrance)) return false;
+  startClassicRoomTravel(entrance, () => changeRoom(entrance));
+  return true;
+}
+
+function startClassicRoomTravel(entrance, arrive) {
   clearInput();
   clearPendingShot();
   clearHeldJourneySeal();
@@ -4536,7 +4584,7 @@ function enterClassicRoom(entrance) {
   duelWatch = 0;
   conversation = null;
   ui.dialogue.hidden = true;
-  portalTravel = { classic: entrance, frame: 0, switched: false };
+  portalTravel = { classic: entrance, arrive, frame: 0, switched: false };
   ui.stage.focus({ preventScroll: true });
 }
 
@@ -4651,7 +4699,7 @@ function stepPortalTravel(delta) {
     travel.frame = Math.min(classicWipeHalf * 2, travel.frame + delta);
     if (!travel.switched && travel.frame >= classicWipeHalf) {
       travel.switched = true;
-      changeRoom(travel.classic);
+      travel.arrive();
       captureSave();
     }
     if (travel.frame >= classicWipeHalf * 2) portalTravel = null;
@@ -4683,6 +4731,11 @@ function stepPortalTravel(delta) {
 function useRoomEntrance() {
   const portal = activeEntrance();
   if (!portal) return false;
+  if (hasWoodenRoomExit()) {
+    startClassicRoomTravel(sideRoom.returnPortal, () => changeRoom());
+    return true;
+  }
+  if (!sideRoom && portal.classic) return enterClassicRoom(portal);
   if (sideRoom) {
     const returning = sideRoom.returnPortal;
     startPortalTravel(portal, () => {
