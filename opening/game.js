@@ -2,6 +2,7 @@
 
 const canvas = document.querySelector("#world");
 const ctx = canvas.getContext("2d");
+ctx.imageSmoothingEnabled = false;
 const sage = document.querySelector("#sage");
 const flute = document.querySelector("#chenqing");
 const guqin = document.querySelector("#guqin");
@@ -30,6 +31,11 @@ let villagerButtons = [];
 const skillButtons = [...ui.skills.querySelectorAll("button")];
 const height = 252;
 const ground = 209;
+const physicsFrameMs = 1000 / 60;
+// Browsers can round a 16.667 ms display interval slightly in either direction.
+const frameTimestampSlack = .15;
+const hashCacheOrigin = -8192;
+const hashCache = new Float64Array(16384);
 const requiredQi = 8;
 const cleansingQi = 20;
 const baseHealth = 3;
@@ -444,6 +450,13 @@ function ellipse(c, color, x, y, rx, ry) {
   c.fill();
 }
 function hash(i) {
+  const index = i - hashCacheOrigin;
+  if (Number.isInteger(i) && index >= 0 && index < hashCache.length) {
+    const cached = hashCache[index];
+    if (cached !== 0) return cached;
+    const n = Math.sin(i * 91.713 + 19.19) * 43758.5453;
+    return hashCache[index] = n - Math.floor(n);
+  }
   const n = Math.sin(i * 91.713 + 19.19) * 43758.5453;
   return n - Math.floor(n);
 }
@@ -667,6 +680,8 @@ const hallPalettes = {
 
 function backgroundHall(x, y, scale, palette, bays = 5, lit = true) {
   const wall = bays * 10;
+  const reach = (wall + 18) * scale + 2;
+  if (x + reach < 0 || x - reach > canvas.width) return;
   const roof = wall + 12;
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y));
@@ -2887,6 +2902,7 @@ function drawCourtyardFloor(camera, width) {
 }
 
 function wenTorch(x, y) {
+  if (x + 18 < 0 || x - 18 > canvas.width) return;
   ellipse(ctx, "#fd71452a", x, y - 8, 16, 18);
   rect(ctx, "#4b303b", x - 2, y, 4, 13);
   const lean = Math.sin(time * .19 + x) * 3;
@@ -2896,12 +2912,18 @@ function wenTorch(x, y) {
 
 function pixelShape(color, points, target = ctx) {
   const grid = 2;
-  const low = Math.floor(Math.min(...points.map(([, y]) => y)) / grid) * grid;
-  const high = Math.max(...points.map(([, y]) => y));
+  let min = Infinity;
+  let max = -Infinity;
+  for (const [, y] of points) {
+    if (y < min) min = y;
+    if (y > max) max = y;
+  }
+  const low = Math.floor(min / grid) * grid;
+  const edges = [];
   target.fillStyle = color;
-  for (let y = low; y < high; y += grid) {
+  for (let y = low; y < max; y += grid) {
     const middle = y + grid / 2;
-    const edges = [];
+    edges.length = 0;
     for (let i = 0; i < points.length; i++) {
       const [x1, y1] = points[i];
       const [x2, y2] = points[(i + 1) % points.length];
@@ -3107,10 +3129,15 @@ function drawBoss(camera) {
 }
 
 function terrain(x, w, bridge) {
+  const width = canvas.width;
+  if (x + w < -6 || x > width + 2) return;
   rect(ctx, bridge ? "#403853" : "#241e36", x, ground, w, height - ground);
   rect(ctx, bridge ? "#80647f" : "#746181", x, ground, w, 3);
   rect(ctx, bridge ? "#54435e" : "#3c304d", x, ground+3, w, 5);
-  for (let i = 3; i < w - 5; i += bridge ? 9 : 8) {
+  const tile = bridge ? 9 : 8;
+  const first = 3 + Math.max(0, Math.ceil((-x - 6 - 3) / tile)) * tile;
+  const last = Math.min(w - 5, width - x + 2);
+  for (let i = first; i < last; i += tile) {
     if (bridge) {
       rect(ctx, "#29243f", x + i, ground + 1, 1, 8);
       if (i % 27 === 3) rect(ctx, "#67526f", x + i, ground + 8, 3, 12);
@@ -3999,12 +4026,16 @@ function hideTutorial() {
   tutorialTime = 0;
 }
 
+let chapterCardOpacity;
 function drawChapter() {
   const card = ui["chapter-card"];
-  card.hidden = chapterAge >= chapterHold + chapterFade * 2 || mode === "title" || mode === "end" || mode === "lost" || !!sideRoom?.release;
+  setRenderHidden(card, chapterAge >= chapterHold + chapterFade * 2 || mode === "title" || mode === "end" || mode === "lost" || !!sideRoom?.release);
   if (card.hidden) return;
   const opacity = Math.min(1, chapterAge / chapterFade, (chapterHold + chapterFade * 2 - chapterAge) / chapterFade);
-  card.style.setProperty("opacity", opacity);
+  if (opacity !== chapterCardOpacity) {
+    chapterCardOpacity = opacity;
+    card.style.setProperty("opacity", opacity);
+  }
 }
 
 function canTalk(npc) {
@@ -4217,6 +4248,9 @@ function mountVillagers(npcs = []) {
     shortcut.textContent = "Q";
     button.type = "button";
     button.dataset.villager = npc.style;
+    button.style.top = npc.style === "court-seal" ? (npc.y - 50) / height * 100 + "%"
+      : npc.style === "sage-cleanse" ? "37%" : npc.style === "lan-seal" ? "51%"
+        : ["rabbit", "checkpoint"].includes(npc.style) ? "73%" : npc.style === "sage-invite" ? "48%" : "55%";
     button.hidden = true;
     button.append(npc.name, " ", shortcut);
     button.addEventListener("click", () => speakTo(npc));
@@ -4224,17 +4258,24 @@ function mountVillagers(npcs = []) {
   });
   ui.villagers.replaceChildren(...villagerButtons);
 }
+function setRenderHidden(node, hidden) {
+  if (node.hidden !== hidden) node.hidden = hidden;
+}
+
+const villagerScreenX = new WeakMap();
 function updateDialogueView(camera, width) {
   villagerButtons.forEach((button, i) => {
-    const npc = mode === "play" ? nearbyVillagers()[i] : undefined;
+    const npc = mode === "play" ? stageVillagers[i] : undefined;
     const x = npc ? npc.x - camera : -100;
-    button.hidden = !npc || !visibleVillager(npc) || x < 10 || x > width - 10 || (npc.style === "rabbit" && petting !== null);
+    setRenderHidden(button, !npc || x < 10 || x > width - 10 || !visibleVillager(npc) || (npc.style === "rabbit" && petting !== null));
     if (button.hidden) return;
-    button.disabled = !canTalk(npc);
-    button.style.left = Math.max(8, Math.min(92, x / width * 100)) + "%";
-    button.style.top = npc.style === "court-seal" ? (npc.y - 50) / height * 100 + "%"
-      : npc.style === "sage-cleanse" ? "37%" : npc.style === "lan-seal" ? "51%"
-        : ["rabbit", "checkpoint"].includes(npc.style) ? "73%" : npc.style === "sage-invite" ? "48%" : "55%";
+    const disabled = !canTalk(npc);
+    if (button.disabled !== disabled) button.disabled = disabled;
+    const left = Math.max(8, Math.min(92, x / width * 100));
+    if (villagerScreenX.get(button) !== left) {
+      villagerScreenX.set(button, left);
+      button.style.left = left + "%";
+    }
   });
   if (!conversation) return;
   const { npc, page } = conversation;
@@ -4592,7 +4633,7 @@ function startClassicRoomTravel(entrance, arrive) {
 function drawClassicRoomWipe() {
   const cover = ui["classic-room-wipe"];
   const travel = portalTravel?.classic ? portalTravel : null;
-  cover.hidden = !travel;
+  setRenderHidden(cover, !travel);
   if (!travel) return;
   const lead = reduceMotion ? 0 : 10;
   const effect = travel.frame <= classicWipeHalf
@@ -4826,7 +4867,7 @@ function indoorTask() {
   return "";
 }
 function refreshRoomControls() {
-  ui.equipment.hidden = mode !== "play" || !!sageGreeting || !!sideRoom?.release || !!sideRoom?.sisterHug;
+  setRenderHidden(ui.equipment, mode !== "play" || !!sageGreeting || !!sideRoom?.release || !!sideRoom?.sisterHug);
   if (mode === "play" && !sideRoom && current.theme === "nightless") {
     const zone = player.x >= 1040 ? "Nightless City · Dış Avlu" : current.name;
     if (ui.zone.textContent !== zone) ui.zone.textContent = zone;
@@ -4835,11 +4876,11 @@ function refreshRoomControls() {
   const label = !portal ? "" : sideRoom ? "Kapıdan çık [E]" : portal.level !== undefined
     ? levels[portal.level].name + " [E]" : portal.name + " [E]";
   const button = ui["room-action"];
-  button.hidden = !label;
+  setRenderHidden(button, !label);
   if (button.textContent !== label) button.textContent = label;
   const mobileLabel = portal ? sideRoom ? "Çık" : "Gir" : "Asa";
   if (meleeButton.textContent !== mobileLabel) meleeButton.textContent = mobileLabel;
-  ui["room-music"].hidden = sideRoom?.theme !== "spring";
+  setRenderHidden(ui["room-music"], sideRoom?.theme !== "spring");
   const task = sideRoom?.theme === "spring" && Math.abs(player.x - 340) < 84
     ? memories.has("guqin") ? "Ezgiyi tekrar çal [Q]" : "Lan Yi’yi dinle [Q]"
     : sideRoom?.theme === "duet" && sideRoom.puzzle?.phase !== "duet" && Math.abs(player.x - 340) < 84
@@ -4850,10 +4891,10 @@ function refreshRoomControls() {
       ? "Suibian’ı al [Q]"
     : sideRoom?.theme === "yiling" && !sideRoom.guardian.alive && Math.abs(player.x - 473) < 76 && !guardianRitual && !sideRoom.seal
       ? "Tılsımı mühürle [Q]" : indoorTask();
-  ui["room-task"].hidden = !task;
+  setRenderHidden(ui["room-task"], !task);
   if (ui["room-task"].textContent !== task) ui["room-task"].textContent = task;
   const clock = ui["mist-clock"];
-  clock.hidden = !!sideRoom || !mistTimer || current.theme !== "gusu" || mode !== "play" || !mistLetterAvailable();
+  setRenderHidden(clock, !!sideRoom || !mistTimer || current.theme !== "gusu" || mode !== "play" || !mistLetterAvailable());
   if (!clock.hidden) {
     const label = "Sis · " + (mistTimer / 60).toFixed(1).replace(".", ",") + " sn";
     if (clock.textContent !== label) clock.textContent = label;
@@ -7162,8 +7203,11 @@ touchButtons.forEach(button => {
 new ResizeObserver(() => {
   stageWidth = ui.stage.clientWidth;
   const ratio = ui.stage.clientWidth / ui.stage.clientHeight;
-  canvas.width = Math.max(210, Math.min(590, Math.round(height * ratio)));
-  ctx.imageSmoothingEnabled = false;
+  const width = Math.max(210, Math.min(590, Math.round(height * ratio)));
+  if (canvas.width !== width) {
+    canvas.width = width;
+    ctx.imageSmoothingEnabled = false;
+  }
   draw();
 }).observe(ui.stage);
 
@@ -7214,7 +7258,7 @@ function frame(timestamp) {
     }
   } else {
     accumulator += Math.min(elapsed, 50);
-    while (accumulator >= 1000 / 60) {
+    while (accumulator + frameTimestampSlack >= physicsFrameMs) {
       redraw = true;
       const previousPlayer = player;
       const wasGrounded = player.grounded;
@@ -7223,10 +7267,10 @@ function frame(timestamp) {
         player.landedAt = time;
         player.landedX = player.x;
       }
-      accumulator -= 1000 / 60;
+      accumulator -= physicsFrameMs;
     }
   }
-  if (mode !== "lost" && redraw) draw();
+  if (mode !== "lost" && redraw && openingCinematic.hidden) draw();
   requestAnimationFrame(frame);
 }
 spawn(checkpoint);

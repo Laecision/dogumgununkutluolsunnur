@@ -135,6 +135,8 @@ const watersideArt = (() => {
   }
 
   function tower(x, y, scale, palette, bays = 3, tiers = 2, lit = true) {
+    const reach = (bays * 13 + 31) * scale + 2;
+    if (x + reach < 0 || x - reach > canvas.width) return;
     ctx.save();
     ctx.translate(Math.round(x), Math.round(y));
     ctx.scale(scale, scale);

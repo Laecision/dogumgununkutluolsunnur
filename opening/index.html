@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#100c1e">
-  <title>Ruhani Yolculuk</title>
+  <title>Nur: Cozy Chaos</title>
   <link rel="stylesheet" href="style.css?v=portal-2">
   <script src="diyaloglar.js?v=20261204" defer></script>
-  <script src="backgrounds-water.js?v=portal-2" defer></script>
-  <script src="backgrounds-mountains.js?v=portal-2" defer></script>
-  <script src="backgrounds-underworld.js" defer></script>
+  <script src="backgrounds-water.js?v=60hz" defer></script>
+  <script src="backgrounds-mountains.js?v=60hz" defer></script>
+  <script src="backgrounds-underworld.js?v=60hz" defer></script>
   <script src="backgrounds-courtyards.js?v=portal-2" defer></script>
   <script src="nur-gear.js" defer></script>
   <script src="nur-motion.js" defer></script>
@@ -17,7 +17,7 @@
   <script src="nur-skill.js" defer></script>
   <script src="player-sprites.js" defer></script>
   <script src="overhaul-sprites.js?v=batu-seals-3" defer></script>
-  <script src="game.js?v=portal-5" defer></script>
+  <script src="game.js?v=60hz" defer></script>
 </head>
 <body>
   <audio id="chenqing" preload="metadata" src="assets/haunted-canyon-flute.mp3"></audio>
@@ -26,7 +26,7 @@
   <audio id="roof-track" preload="none" loop src="assets/roof-scene-music.mp3"></audio>
   <main class="shell" id="game-shell">
     <header class="topbar">
-      <div class="brand"><span class="sigil" aria-hidden="true">✧</span> Ruhani Yolculuk</div>
+      <div class="brand"><span class="sigil" aria-hidden="true">✧</span> Nur: Cozy Chaos</div>
       <div class="game-menu">
         <button id="tutorial-toggle" class="equipment" type="button" aria-controls="play-tutorial" aria-expanded="false">Kontroller</button>
         <button id="equipment" class="equipment" type="button" hidden>Ekipman</button>
@@ -35,7 +35,7 @@
       </div>
     </header>
 
-    <section class="stage" id="stage" aria-label="Ruhani Yolculuk oyun alanı">
+    <section class="stage" id="stage" aria-label="Nur: Cozy Chaos oyun alanı">
       <canvas id="world" width="480" height="252" aria-label="Yatay ilerlemeli piksel oyun sahnesi"></canvas>
       <div id="hud" class="hud" hidden>
         <div class="hud-vitals">
@@ -117,7 +117,7 @@
       <div id="cover" class="overlay cover">
         <div class="intro">
           <div class="eyebrow"><span></span> RUHANİ DAĞIN SINAVI</div>
-          <h1>Ruhani<br>Yolculuk</h1>
+          <h1>Nur:<br>Cozy Chaos</h1>
           <p>Nur’la Lotus Pier’den yola çık, qi topla ve ruhani dağa doğru ilerle.</p>
           <button id="start" class="primary" type="button">Yolculuğa başla <span aria-hidden="true">✦</span></button>
           <button id="continue" class="primary secondary" type="button" hidden>Devam Et</button>

@@ -30,7 +30,7 @@ jobs:
           unzip -q ruhani-yolculuk-2.zip -d site
           install -m 644 journal/*.png site/assets/journal/
           install -m 644 opening/diyaloglar.js opening/game.js opening/index.html opening/style.css site/
-          install -m 644 opening/backgrounds-water.js opening/backgrounds-mountains.js opening/backgrounds-courtyards.js site/
+          install -m 644 opening/backgrounds-water.js opening/backgrounds-mountains.js opening/backgrounds-courtyards.js opening/backgrounds-underworld.js site/
           install -m 644 opening/assets/opening-cinematic.mp4 site/assets/
           install -d site/assets/portals
           install -m 644 opening/assets/portals/*.webp site/assets/portals/

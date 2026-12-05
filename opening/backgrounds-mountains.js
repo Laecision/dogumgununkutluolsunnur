@@ -29,6 +29,8 @@ function mountainBackdropNight(camera, width, cool) {
 }
 
 function mountainBackdropCliff(x, base, w, rise, palette, seed) {
+  const reach = w * .64 + 4;
+  if (x + reach < 0 || x - reach > canvas.width) return;
   const summit = base - rise;
   const silhouette = [
     [x - w * .58, base + 16], [x - w * .46, base - rise * .21],
@@ -80,6 +82,8 @@ function mountainBackdropRidges(camera, width, band, palettes, seed) {
 }
 
 function forestBackdropBamboo(x, base, tall, lean, colors, seed, detailed) {
+  const reach = Math.abs(lean) + 30;
+  if (x + reach < 0 || x - reach > canvas.width) return;
   const top = base - tall;
   const half = detailed ? 2 + hash(seed) * 1.45 : 1.25;
   shape(ctx, colors[0], [[x - half, base], [x + half, base], [x + lean + half * .65, top], [x + lean - half * .65, top]]);
@@ -252,6 +256,8 @@ function mountainBackdropRoof(span, rise, palette) {
 }
 
 function mountainBackdropHall(x, y, scale, palette, bays, paper = true) {
+  const reach = (bays * 8 + 28) * scale + 3;
+  if (x + reach < 0 || x - reach > canvas.width) return;
   const half = bays * 8;
   ctx.save();
   ctx.translate(Math.round(x), Math.round(y));
@@ -296,6 +302,7 @@ function mountainBackdropGate(x, y, scale, palette) {
 }
 
 function mountainBackdropRail(x, y, span, palette, post = 13) {
+  if (x + span + 3 < 0 || x - 3 > canvas.width) return;
   rect(ctx, palette.stoneDark, x, y-3, span, 3);
   rect(ctx, palette.stone, x+1, y-6, span-2, 2);
   rect(ctx, palette.stone, x+1, y-2, span-2, 1);
